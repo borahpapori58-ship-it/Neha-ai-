@@ -220,10 +220,8 @@ export function TouchGuardOverlay({
         onPointerUp={handleCancelHold}
         onPointerLeave={handleCancelHold}
         onPointerCancel={handleCancelHold}
-        className={`relative mt-8 flex min-h-[56px] min-w-[230px] items-center justify-center overflow-hidden rounded-full border px-8 text-sm font-semibold text-white touch-none ${
-          alarmRinging
-            ? 'border-rose-400/80 bg-[#1B0610] shadow-[0_0_28px_rgba(244,63,94,0.45)]'
-            : 'border-fuchsia-400/60 bg-[#0A0E26] shadow-[0_0_24px_rgba(168,85,247,0.35)]'
+        className={`relative mt-8 flex min-h-[58px] min-w-[240px] items-center justify-center overflow-hidden rounded-full px-8 text-sm font-semibold text-white touch-none ${
+          alarmRinging ? 'neha-3d-btn-danger' : 'neha-3d-btn'
         }`}
       >
         <span

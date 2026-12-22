@@ -77,7 +77,7 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                     setError('');
                     setShowGoogleStep(true);
                   }}
-                  className="flex min-h-[50px] w-full items-center justify-center gap-3 rounded-full bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-fuchsia-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400"
+                  className="neha-3d-btn-white flex min-h-[52px] w-full items-center justify-center gap-3 rounded-full px-5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400"
                 >
                   <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -103,7 +103,7 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                 <button
                   type="button"
                   onClick={() => onAuthenticate({ authMethod: 'guest' })}
-                  className="neha-start-pill flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-full px-5 py-3 text-sm font-semibold text-white transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                  className="neha-start-pill flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full px-5 py-3 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                 >
                   <UserRound className="h-4 w-4 text-white" />
                   <span className="whitespace-nowrap">Continue as Guest</span>
@@ -135,7 +135,7 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                   value={googleName}
                   onChange={(e) => setGoogleName(e.target.value)}
                   placeholder="Your name"
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+                  className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -150,7 +150,7 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                   onChange={(e) => setGoogleEmail(e.target.value)}
                   placeholder="you@gmail.com"
                   required
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+                  className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -160,13 +160,13 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                 <button
                   type="button"
                   onClick={() => setShowGoogleStep(false)}
-                  className="min-h-[44px] flex-1 rounded-full border border-sky-400/35 px-4 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800/70"
+                  className="neha-3d-btn min-h-[46px] flex-1 rounded-full px-4 text-sm font-semibold text-slate-100"
                 >
                   Back
                 </button>
                 <button
                   type="submit"
-                  className="neha-start-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white hover:brightness-110"
+                  className="neha-start-pill inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-4 w-4" />

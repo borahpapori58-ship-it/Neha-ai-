@@ -55,6 +55,13 @@ import {
   loadSavedWeatherCity,
   searchAndFetchWeather,
 } from './utils/weather';
+import {
+  callNativeChat,
+  callNativeTts,
+  hasNativeApiKey,
+  isNativeAndroid,
+  setNativeTorch,
+} from './utils/nativeBridge';
 import type {
   ActionLink,
   AppScreen,
@@ -286,18 +293,52 @@ export default function App() {
   }, []);
 
   const refreshHealth = useCallback(async () => {
+    if (isNativeAndroid()) {
+      setHealthStatus({
+        checked: true,
+        configured: hasNativeApiKey(),
+        model: 'gemini-3.5-flash-lite',
+      });
+      return;
+    }
     try {
       const res = await fetch('/api/health');
       const data = (await res.json()) as { configured?: boolean; model?: string };
       setHealthStatus({
         checked: true,
         configured: Boolean(data.configured),
-        model: data.model || 'gemini-helium',
+        model: data.model || 'gemini-3.5-flash-lite',
       });
     } catch {
-      setHealthStatus({ checked: true, configured: false, model: 'gemini-helium' });
+      setHealthStatus({ checked: true, configured: false, model: 'gemini-3.5-flash-lite' });
     }
   }, []);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const onResume = () => {
+      void refreshHealth();
+    };
+    window.addEventListener('neha-native-resume', onResume);
+    return () => window.removeEventListener('neha-native-resume', onResume);
+  }, [refreshHealth]);
+
+  useEffect(() => {
+    window.__nehaNativeBackPressed = () => {
+      if (cameraOpen) {
+        setCameraOpen(false);
+        return true;
+      }
+      if (screen === 'settings') {
+        setScreen('main');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__nehaNativeBackPressed;
+    };
+  }, [cameraOpen, screen]);
 
   useEffect(() => {
     weatherRef.current = weather;
@@ -573,6 +614,19 @@ export default function App() {
 
   const toggleFlashlight = useCallback(
     async (enable: boolean) => {
+      if (isNativeAndroid()) {
+        const ok = setNativeTorch(enable);
+        setTorchOn(enable && ok);
+        showToast({
+          title: enable ? (ok ? 'Flashlight ON' : 'Flashlight unavailable') : 'Flashlight OFF',
+          body: enable
+            ? ok
+              ? 'Tap "Torch ON" to turn it off anytime.'
+              : 'Could not toggle rear torch on this device.'
+            : 'Flashlight turned off.',
+        });
+        return;
+      }
       if (!enable) {
         turnOffFlashlight();
         showToast({ title: 'Flashlight', body: 'Flashlight turned off.' });
@@ -891,47 +945,59 @@ export default function App() {
 
       // 1. Primary: real Gemini 3.8 Kore female voice modulated automatically by emotion tone
       try {
-        const ttsRes = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        let payload: { audioBase64?: string; mimeType?: string } | null = null;
+        if (isNativeAndroid()) {
+          const nativeTts = await callNativeTts({
             text: cleaned.slice(0, 1500),
             language: detectedLang,
             tone,
-          }),
-        });
+          });
+          if (nativeTts.ok && nativeTts.audioBase64) {
+            payload = { audioBase64: nativeTts.audioBase64, mimeType: nativeTts.mimeType };
+          }
+        } else {
+          const ttsRes = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: cleaned.slice(0, 1500),
+              language: detectedLang,
+              tone,
+            }),
+          });
+          if (ttsRes.ok) {
+            payload = (await ttsRes.json()) as { audioBase64?: string; mimeType?: string };
+          }
+        }
 
         if (myToken !== sessionTokenRef.current) return;
 
-        if (ttsRes.ok) {
-          const payload = (await ttsRes.json()) as { audioBase64?: string; mimeType?: string };
-          if (payload.audioBase64) {
-            if (activeAudioRef.current) {
-              try {
-                activeAudioRef.current.pause();
-              } catch {
-                // ignore
-              }
+        if (payload?.audioBase64) {
+          if (activeAudioRef.current) {
+            try {
+              activeAudioRef.current.pause();
+            } catch {
+              // ignore
             }
-            const audio = new Audio(
-              `data:${payload.mimeType || 'audio/wav'};base64,${payload.audioBase64}`
-            );
-            audio.playbackRate = Math.max(0.8, Math.min(1.25, voiceSettingsRef.current.speechRate));
-            activeAudioRef.current = audio;
-
-            await new Promise<void>((resolve) => {
-              audio.onended = () => resolve();
-              audio.onerror = () => resolve();
-              audio.play().catch(() => resolve());
-            });
-
-            if (activeAudioRef.current === audio) {
-              activeAudioRef.current = null;
-            }
-            if (myToken !== sessionTokenRef.current) return;
-            finishCycle();
-            return;
           }
+          const audio = new Audio(
+            `data:${payload.mimeType || 'audio/wav'};base64,${payload.audioBase64}`
+          );
+          audio.playbackRate = Math.max(0.8, Math.min(1.25, voiceSettingsRef.current.speechRate));
+          activeAudioRef.current = audio;
+
+          await new Promise<void>((resolve) => {
+            audio.onended = () => resolve();
+            audio.onerror = () => resolve();
+            audio.play().catch(() => resolve());
+          });
+
+          if (activeAudioRef.current === audio) {
+            activeAudioRef.current = null;
+          }
+          if (myToken !== sessionTokenRef.current) return;
+          finishCycle();
+          return;
         }
       } catch {
         // Gracefully fall back to language-matched browser female TTS
@@ -1056,112 +1122,124 @@ export default function App() {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      try {
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            message: cleanedPrompt,
-            history: historyPayload,
-            profile: profileRef.current
-              ? {
-                  name: profileRef.current.name,
-                  gender: profileRef.current.gender,
-                  caste: profileRef.current.caste,
-                  age: profileRef.current.age,
-                }
-              : undefined,
-            memories: memoriesRef.current.map((m) => ({ text: m.text })),
-            language: voiceSettingsRef.current.language,
-            deviceContext: {
-              weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
-              localDate: now.toLocaleDateString('en-US', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              }),
-              localTime: now.toLocaleTimeString('en-US'),
-              batteryLevel: health.batteryLevel,
-              charging: health.charging,
-              online: health.online,
-              memoryGb: health.memoryGb,
-              storageInfo: health.storageInfo,
-              screen: health.screen,
-              timezone: health.timezone,
-              weather: weatherRef.current
-                ? `${weatherRef.current.city}: ${weatherRef.current.temperatureC}°C, ${weatherRef.current.condition}, feels like ${weatherRef.current.feelsLikeC}°C, humidity ${weatherRef.current.humidity}%, wind ${weatherRef.current.windKmh} km/h, high ${weatherRef.current.tempMaxC}°C / low ${weatherRef.current.tempMinC}°C`
-                : undefined,
-            },
-            attachment: attachment
-              ? {
-                  name: attachment.name,
-                  mimeType: attachment.mimeType,
-                  base64Data: attachment.base64Data,
-                  textContent: attachment.textContent,
-                }
-              : undefined,
-          }),
-        });
-
-        if (!response.ok) {
-          let errMsg = 'Could not reach NEHA right now.';
-          try {
-            const errJson = (await response.json()) as { error?: string };
-            if (errJson.error) errMsg = errJson.error;
-          } catch {
-            // keep default
-          }
-          throw new Error(errMsg);
-        }
-
-        const reader = response.body?.getReader();
-        if (!reader) throw new Error('Streaming response unavailable.');
-
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let accumulated = '';
-        let currentEvent = 'message';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line) continue;
-            if (line.startsWith('event:')) {
-              currentEvent = line.slice(6).trim();
-              continue;
+      const chatPayload = {
+        message: cleanedPrompt,
+        history: historyPayload,
+        profile: profileRef.current
+          ? {
+              name: profileRef.current.name,
+              gender: profileRef.current.gender,
+              caste: profileRef.current.caste,
+              age: profileRef.current.age,
             }
-            if (line.startsWith('data:')) {
-              const payloadRaw = line.slice(5).trim();
-              try {
-                const payload = JSON.parse(payloadRaw) as {
-                  text?: string;
-                  fullText?: string;
-                  message?: string;
-                };
-                if (currentEvent === 'delta' && payload.text) {
-                  accumulated += payload.text;
-                  const visible = stripNehaControlTags(accumulated);
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId ? { ...m, text: visible, streaming: true } : m
-                    )
-                  );
-                } else if (currentEvent === 'done' && payload.fullText) {
-                  accumulated = payload.fullText;
-                } else if (currentEvent === 'error') {
-                  throw new Error(payload.message || 'NEHA encountered a Gemini error.');
-                }
-              } catch (parseErr) {
-                if (currentEvent === 'error' && parseErr instanceof Error) {
-                  throw parseErr;
+          : undefined,
+        memories: memoriesRef.current.map((m) => ({ text: m.text })),
+        language: voiceSettingsRef.current.language,
+        deviceContext: {
+          weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
+          localDate: now.toLocaleDateString('en-US', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }),
+          localTime: now.toLocaleTimeString('en-US'),
+          batteryLevel: health.batteryLevel,
+          charging: health.charging,
+          online: health.online,
+          memoryGb: health.memoryGb,
+          storageInfo: health.storageInfo,
+          screen: health.screen,
+          timezone: health.timezone,
+          weather: weatherRef.current
+            ? `${weatherRef.current.city}: ${weatherRef.current.temperatureC}°C, ${weatherRef.current.condition}, feels like ${weatherRef.current.feelsLikeC}°C, humidity ${weatherRef.current.humidity}%, wind ${weatherRef.current.windKmh} km/h, high ${weatherRef.current.tempMaxC}°C / low ${weatherRef.current.tempMinC}°C`
+            : undefined,
+        },
+        attachment: attachment
+          ? {
+              name: attachment.name,
+              mimeType: attachment.mimeType,
+              base64Data: attachment.base64Data,
+              textContent: attachment.textContent,
+            }
+          : undefined,
+      };
+
+      try {
+        let accumulated = '';
+        if (isNativeAndroid()) {
+          const nativeRes = await callNativeChat(chatPayload);
+          if (!nativeRes.ok || !nativeRes.fullText) {
+            throw new Error(
+              nativeRes.error || 'Please add your Gemini API key in Settings > Gemini AI.'
+            );
+          }
+          accumulated = nativeRes.fullText;
+        } else {
+          const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify(chatPayload),
+          });
+
+          if (!response.ok) {
+            let errMsg = 'Could not reach NEHA right now.';
+            try {
+              const errJson = (await response.json()) as { error?: string };
+              if (errJson.error) errMsg = errJson.error;
+            } catch {
+              // keep default
+            }
+            throw new Error(errMsg);
+          }
+
+          const reader = response.body?.getReader();
+          if (!reader) throw new Error('Streaming response unavailable.');
+
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let currentEvent = 'message';
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line) continue;
+              if (line.startsWith('event:')) {
+                currentEvent = line.slice(6).trim();
+                continue;
+              }
+              if (line.startsWith('data:')) {
+                const payloadRaw = line.slice(5).trim();
+                try {
+                  const payload = JSON.parse(payloadRaw) as {
+                    text?: string;
+                    fullText?: string;
+                    message?: string;
+                  };
+                  if (currentEvent === 'delta' && payload.text) {
+                    accumulated += payload.text;
+                    const visible = stripNehaControlTags(accumulated);
+                    setMessages((prev) =>
+                      prev.map((m) =>
+                        m.id === assistantId ? { ...m, text: visible, streaming: true } : m
+                      )
+                    );
+                  } else if (currentEvent === 'done' && payload.fullText) {
+                    accumulated = payload.fullText;
+                  } else if (currentEvent === 'error') {
+                    throw new Error(payload.message || 'NEHA encountered a Gemini error.');
+                  }
+                } catch (parseErr) {
+                  if (currentEvent === 'error' && parseErr instanceof Error) {
+                    throw parseErr;
+                  }
                 }
               }
             }
@@ -1653,7 +1731,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-40 flex max-w-sm items-start gap-3 rounded-2xl border border-cyan-500/40 bg-[#0B1424]/95 p-4 text-slate-100 shadow-2xl backdrop-blur-md"
+          className="neha-3d-card fixed bottom-5 right-5 z-40 flex max-w-sm items-start gap-3 rounded-2xl p-4 text-slate-100 backdrop-blur-md"
         >
           <Bell className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
           <div className="min-w-0 flex-1">
@@ -1664,7 +1742,7 @@ export default function App() {
                 href={sanitizeActionUrl(toast.linkUrl) || '#'}
                 target={toast.linkUrl.startsWith('tel:') ? undefined : '_blank'}
                 rel={toast.linkUrl.startsWith('tel:') ? undefined : 'noopener noreferrer'}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200"
+                className="neha-3d-btn-cyan mt-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold"
               >
                 <span>{toast.linkLabel || 'Open link'}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1675,7 +1753,7 @@ export default function App() {
             type="button"
             onClick={() => setToast(null)}
             aria-label="Dismiss notification"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="neha-3d-btn inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>

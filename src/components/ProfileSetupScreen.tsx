@@ -62,7 +62,7 @@ export function ProfileSetupScreen({ initialProfile, onSave }: ProfileSetupScree
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="How should NEHA address you?"
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+              className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
             />
           </div>
 
@@ -75,7 +75,7 @@ export function ProfileSetupScreen({ initialProfile, onSave }: ProfileSetupScree
                 id="profile-gender"
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 focus:border-fuchsia-400 focus:outline-none"
+                className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
               >
                 <option value="">Prefer not to say</option>
                 <option value="Male">Male</option>
@@ -97,7 +97,7 @@ export function ProfileSetupScreen({ initialProfile, onSave }: ProfileSetupScree
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 placeholder="Optional"
-                className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+                className="neha-3d-inset font-mono-tabular mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export function ProfileSetupScreen({ initialProfile, onSave }: ProfileSetupScree
               value={caste}
               onChange={(e) => setCaste(e.target.value)}
               placeholder="Optional"
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-sky-400/35 bg-[#06091A] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400 focus:outline-none"
+              className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
             />
           </div>
 
@@ -120,13 +120,13 @@ export function ProfileSetupScreen({ initialProfile, onSave }: ProfileSetupScree
             <button
               type="button"
               onClick={handleSkip}
-              className="min-h-[48px] flex-1 rounded-full border border-sky-400/35 px-5 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800/70"
+              className="neha-3d-btn min-h-[48px] flex-1 rounded-full px-5 text-sm font-semibold text-slate-100"
             >
               Skip for now
             </button>
             <button
               type="submit"
-              className="neha-start-pill inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              className="neha-start-pill inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
               <Check className="h-4 w-4" />
               <span>Save</span>

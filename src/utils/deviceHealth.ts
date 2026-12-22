@@ -1,4 +1,5 @@
 import type { DeviceHealthSnapshot } from '../types';
+import { isNativeAndroid, readNativeDeviceHealth } from './nativeBridge';
 
 interface NavigatorBattery {
   level: number;
@@ -12,8 +13,9 @@ interface ExtendedNavigator extends Navigator {
 
 export async function readDeviceHealth(): Promise<DeviceHealthSnapshot> {
   const nav = navigator as ExtendedNavigator;
-  let batteryLevel = 'Not exposed by browser';
-  let charging = 'Unknown';
+  const nativeSnap = isNativeAndroid() ? readNativeDeviceHealth() : null;
+  let batteryLevel = nativeSnap?.batteryLevel || 'Not exposed by browser';
+  let charging = nativeSnap?.charging || 'Unknown';
   let batteryShort = 'Online';
   let batteryStateShort = navigator.onLine ? 'Connected' : 'Offline';
   let isCharging = false;
@@ -75,20 +77,20 @@ export async function readDeviceHealth(): Promise<DeviceHealthSnapshot> {
     typeof nav.deviceMemory === 'number' ? `${nav.deviceMemory} GB` : 'N/A';
 
   return {
-    batteryLevel,
-    charging,
+    batteryLevel: nativeSnap?.batteryLevel || batteryLevel,
+    charging: nativeSnap?.charging || charging,
     online: navigator.onLine,
-    memoryGb,
-    storageInfo,
+    memoryGb: nativeSnap?.memoryGb || memoryGb,
+    storageInfo: nativeSnap?.storageInfo || storageInfo,
     screen: `${window.innerWidth} × ${window.innerHeight} px`,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local',
-    platform: navigator.platform || 'Browser',
+    platform: isNativeAndroid() ? 'Android APK' : navigator.platform || 'Browser',
     language: navigator.language || 'en-US',
-    micPermission,
-    batteryShort,
-    batteryStateShort,
-    storageShort,
-    ramShort,
-    isCharging,
+    micPermission: isNativeAndroid() ? 'Managed by Android' : micPermission,
+    batteryShort: nativeSnap?.batteryShort || batteryShort,
+    batteryStateShort: nativeSnap?.batteryStateShort || batteryStateShort,
+    storageShort: nativeSnap?.storageShort || storageShort,
+    ramShort: nativeSnap?.ramShort || ramShort,
+    isCharging: typeof nativeSnap?.isCharging === 'boolean' ? nativeSnap.isCharging : isCharging,
   };
 }

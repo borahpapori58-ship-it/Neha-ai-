@@ -23,6 +23,12 @@ import {
 import { ANDROID_SOURCE_FILES } from '../data/androidSourceFiles';
 import { readDeviceHealth } from '../utils/deviceHealth';
 import { enrollOwnerVoice } from '../utils/ownerVoice';
+import {
+  isNativeAndroid,
+  openNativeAccessibilitySettings,
+  openNativeApiKeyScreen,
+  startNativeVoiceGuardian,
+} from '../utils/nativeBridge';
 import type {
   DeviceHealthSnapshot,
   FileAttachmentPayload,
@@ -84,6 +90,33 @@ function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function Toggle3D({
+  checked,
+  disabled,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      data-checked={checked ? 'true' : 'false'}
+      onClick={() => !disabled && onChange(!checked)}
+      className="neha-3d-toggle-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-not-allowed disabled:opacity-45"
+    >
+      <span className="neha-3d-toggle-thumb" aria-hidden="true" />
+    </button>
+  );
 }
 
 export function SettingsScreen({
@@ -236,7 +269,7 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-sky-400/40 bg-[#0A0E26] px-4 text-sm font-medium text-sky-100 transition-colors hover:border-fuchsia-400/60 hover:text-white"
+            className="neha-3d-btn inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold text-sky-100 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back</span>
@@ -244,7 +277,7 @@ export function SettingsScreen({
           <img
             src="/android-icons/ic_launcher_xhdpi.png"
             alt="NEHA AI app icon"
-            className="h-9 w-9 rounded-xl border border-fuchsia-400/50 object-cover shadow-[0_0_12px_rgba(168,85,247,0.4)]"
+            className="h-10 w-10 rounded-xl border border-fuchsia-400/50 object-cover shadow-[0_4px_0_rgba(15,10,40,0.9),0_8px_18px_rgba(168,85,247,0.45)]"
           />
           <h1 className="font-display neha-title-glow text-lg font-semibold text-white sm:text-xl">
             Settings
@@ -252,11 +285,11 @@ export function SettingsScreen({
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[240px_1fr] lg:gap-10 lg:py-8">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[248px_1fr] lg:gap-10 lg:py-8">
         {/* Navigation rail / scrollable mobile bar */}
         <nav
           aria-label="Settings sections"
-          className="neha-scroll flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
+          className="neha-scroll flex gap-2.5 overflow-x-auto pb-2.5 lg:flex-col lg:overflow-visible lg:pb-0"
         >
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = tab === id;
@@ -265,13 +298,11 @@ export function SettingsScreen({
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-xl px-3.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-600/25 to-blue-600/25 text-white shadow-[0_0_16px_rgba(168,85,247,0.22)]'
-                    : 'text-slate-400 hover:bg-slate-900/70 hover:text-sky-100'
+                className={`inline-flex min-h-[46px] shrink-0 items-center gap-2.5 rounded-2xl px-4 text-left text-sm font-semibold whitespace-nowrap ${
+                  active ? 'neha-3d-btn-accent text-white' : 'neha-3d-btn text-slate-200 hover:text-white'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-fuchsia-300' : 'text-slate-500'}`} />
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-sky-300'}`} />
                 <span>{label}</span>
               </button>
             );
@@ -291,8 +322,8 @@ export function SettingsScreen({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 border-y border-slate-800/80 py-5 sm:grid-cols-3">
-                <div>
+              <div className="grid grid-cols-1 gap-3.5 py-2 sm:grid-cols-3">
+                <div className="neha-3d-card rounded-2xl p-4">
                   <div className="text-xs text-slate-400">Connection status</div>
                   <div className="mt-1 text-sm font-semibold text-slate-100">
                     {!healthStatus.checked
@@ -302,25 +333,25 @@ export function SettingsScreen({
                       : 'API key missing in Secrets'}
                   </div>
                 </div>
-                <div>
+                <div className="neha-3d-card rounded-2xl p-4">
                   <div className="text-xs text-slate-400">Active model</div>
                   <div className="font-mono-tabular mt-1 text-sm font-medium text-cyan-300">
                     {healthStatus.model || 'Auto-selected'}
                   </div>
                 </div>
-                <div className="flex items-end">
+                <div className="flex items-center">
                   <button
                     type="button"
                     onClick={onRefreshHealth}
-                    className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-700/90 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-cyan-500/50 hover:text-cyan-200"
+                    className="neha-3d-btn inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold text-sky-100 hover:text-white"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RefreshCw className="h-3.5 w-3.5 text-cyan-300" />
                     <span>Verify connection</span>
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-3 text-sm text-slate-300">
+              <div className="neha-3d-card space-y-3 rounded-2xl p-5 text-sm text-slate-300">
                 <p className="leading-relaxed">
                   For security in this web preview, <span className="font-mono-tabular text-cyan-200">GEMINI_API_KEY</span> is read safely from server-side <strong>Settings &gt; Secrets</strong> instead of storing raw API keys in browser inputs.
                 </p>
@@ -332,18 +363,27 @@ export function SettingsScreen({
                     href="https://aistudio.google.com/app/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-cyan-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-400"
+                    className="neha-3d-btn-cyan inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-bold"
                   >
                     <span>Open Google AI Studio API Keys</span>
                     <ExternalLink className="h-4 w-4" />
                   </a>
+                  {isNativeAndroid() ? (
+                    <button
+                      type="button"
+                      onClick={openNativeApiKeyScreen}
+                      className="neha-3d-btn-accent inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-semibold"
+                    >
+                      <span>Enter / Save Gemini API Key</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => {
                       setTab('android');
                       setSelectedFilePath('app/src/main/java/com/neha/ai/ui/ApiKeyActivity.java');
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-400/40 bg-sky-950/40 px-4 text-sm font-medium text-sky-100 transition-colors hover:border-cyan-300 hover:text-white"
+                    className="neha-3d-btn inline-flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-sm font-semibold text-sky-100 hover:text-white"
                   >
                     <span>View APK API Key Source</span>
                   </button>
@@ -374,7 +414,7 @@ export function SettingsScreen({
                     onChange={(e) =>
                       onUpdateVoiceSettings({ ...voiceSettings, language: e.target.value })
                     }
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                    className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                   >
                     <option value="auto">Auto-detect (any language)</option>
                     <option value="en-IN">English (India)</option>
@@ -405,7 +445,7 @@ export function SettingsScreen({
                     onChange={(e) =>
                       onUpdateVoiceSettings({ ...voiceSettings, voiceURI: e.target.value })
                     }
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                    className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                   >
                     <option value="">Automatic female voice</option>
                     {availableVoices
@@ -428,10 +468,10 @@ export function SettingsScreen({
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <div className="flex items-center justify-between text-xs text-slate-300">
-                    <label htmlFor="voice-rate">Speaking rate</label>
-                    <span className="font-mono-tabular text-cyan-300">
+                <div className="neha-3d-card rounded-2xl p-4">
+                  <div className="flex items-center justify-between text-xs text-slate-200">
+                    <label htmlFor="voice-rate" className="font-semibold">Speaking rate</label>
+                    <span className="font-mono-tabular font-semibold text-cyan-300">
                       {voiceSettings.speechRate.toFixed(2)}×
                     </span>
                   </div>
@@ -448,14 +488,14 @@ export function SettingsScreen({
                         speechRate: Number(e.target.value),
                       })
                     }
-                    className="mt-2 w-full accent-cyan-400"
+                    className="neha-3d-range mt-3.5"
                   />
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between text-xs text-slate-300">
-                    <label htmlFor="voice-pitch">Voice pitch</label>
-                    <span className="font-mono-tabular text-cyan-300">
+                <div className="neha-3d-card rounded-2xl p-4">
+                  <div className="flex items-center justify-between text-xs text-slate-200">
+                    <label htmlFor="voice-pitch" className="font-semibold">Voice pitch</label>
+                    <span className="font-mono-tabular font-semibold text-cyan-300">
                       {voiceSettings.speechPitch.toFixed(2)}
                     </span>
                   </div>
@@ -472,66 +512,57 @@ export function SettingsScreen({
                         speechPitch: Number(e.target.value),
                       })
                     }
-                    className="mt-2 w-full accent-cyan-400"
+                    className="neha-3d-range mt-3.5"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-slate-800/80 pt-5">
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+              <div className="space-y-3 pt-1">
+                <div className="neha-3d-card flex min-h-[60px] items-center justify-between gap-4 rounded-2xl px-4 py-3">
                   <div>
-                    <div className="text-sm font-medium text-slate-100">Speak NEHA responses</div>
+                    <div className="text-sm font-semibold text-slate-100">Speak NEHA responses</div>
                     <div className="text-xs text-slate-400">Read replies aloud using natural speech synthesis.</div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Toggle3D
                     checked={voiceSettings.autoSpeak}
-                    onChange={(e) =>
-                      onUpdateVoiceSettings({ ...voiceSettings, autoSpeak: e.target.checked })
+                    label="Speak NEHA responses"
+                    onChange={(checked) =>
+                      onUpdateVoiceSettings({ ...voiceSettings, autoSpeak: checked })
                     }
-                    className="h-5 w-5 accent-cyan-400"
                   />
-                </label>
+                </div>
 
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+                <div className="neha-3d-card flex min-h-[60px] items-center justify-between gap-4 rounded-2xl px-4 py-3">
                   <div>
-                    <div className="text-sm font-medium text-slate-100">Continuous conversation mode</div>
+                    <div className="text-sm font-semibold text-slate-100">Continuous conversation mode</div>
                     <div className="text-xs text-slate-400">Automatically resume listening after NEHA finishes speaking.</div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Toggle3D
                     checked={voiceSettings.continuousMode}
-                    onChange={(e) =>
-                      onUpdateVoiceSettings({
-                        ...voiceSettings,
-                        continuousMode: e.target.checked,
-                      })
+                    label="Continuous conversation mode"
+                    onChange={(checked) =>
+                      onUpdateVoiceSettings({ ...voiceSettings, continuousMode: checked })
                     }
-                    className="h-5 w-5 accent-cyan-400"
                   />
-                </label>
+                </div>
 
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+                <div className="neha-3d-card flex min-h-[60px] items-center justify-between gap-4 rounded-2xl px-4 py-3">
                   <div>
-                    <div className="text-sm font-medium text-slate-100">Hands-free Wake-Word mode (&ldquo;Neha&rdquo;)</div>
+                    <div className="text-sm font-semibold text-slate-100">Hands-free Wake-Word mode (&ldquo;Neha&rdquo;)</div>
                     <div className="text-xs text-slate-400">
                       Automatically listens while the app is open and wakes whenever you say &ldquo;Neha&rdquo;, &ldquo;Hey Neha&rdquo;, &ldquo;नेहा&rdquo;, or &ldquo;নেহা&rdquo;—no need to tap START.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Toggle3D
                     checked={voiceSettings.voiceGuardian}
-                    onChange={(e) =>
-                      onUpdateVoiceSettings({
-                        ...voiceSettings,
-                        voiceGuardian: e.target.checked,
-                      })
+                    label="Hands-free Wake-Word mode"
+                    onChange={(checked) =>
+                      onUpdateVoiceSettings({ ...voiceSettings, voiceGuardian: checked })
                     }
-                    className="h-5 w-5 accent-fuchsia-400"
                   />
-                </label>
+                </div>
 
-                <div className="rounded-2xl border border-sky-400/25 bg-[#06091A]/80 p-4 space-y-3">
+                <div className="neha-3d-card space-y-3 rounded-2xl p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-sm font-semibold text-white">Owner Voice Filter (Only my voice)</div>
@@ -561,7 +592,7 @@ export function SettingsScreen({
                             setEnrolling(false);
                           }
                         }}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-sky-500 px-3.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                        className="neha-3d-btn-accent inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
                       >
                         <Mic className="h-3.5 w-3.5" />
                         <span>
@@ -580,7 +611,7 @@ export function SettingsScreen({
                             onSaveOwnerVoiceProfile(null);
                             onToggleOwnerVoiceOnly(false);
                           }}
-                          className="inline-flex min-h-[38px] items-center rounded-xl border border-slate-700 px-3 text-xs text-slate-300 hover:border-rose-500/50 hover:text-rose-300"
+                          className="neha-3d-btn-danger inline-flex min-h-[42px] items-center rounded-xl px-3.5 text-xs font-semibold"
                         >
                           Remove
                         </button>
@@ -590,7 +621,7 @@ export function SettingsScreen({
 
                   {enrolling ? (
                     <div className="space-y-1">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div className="neha-3d-inset h-2.5 w-full overflow-hidden rounded-full">
                         <div
                           className="h-full bg-gradient-to-r from-fuchsia-400 to-cyan-400 transition-all duration-100"
                           style={{ width: `${enrollPct}%` }}
@@ -604,21 +635,20 @@ export function SettingsScreen({
 
                   {enrollError ? <p className="text-xs text-rose-400">{enrollError}</p> : null}
 
-                  <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-4 border-t border-slate-800/70 pt-3">
+                  <div className="flex min-h-[44px] items-center justify-between gap-4 border-t border-sky-400/20 pt-3">
                     <div>
-                      <div className="text-xs font-medium text-slate-200">Listen only to my enrolled voice</div>
+                      <div className="text-xs font-semibold text-slate-200">Listen only to my enrolled voice</div>
                       <div className="text-[11px] text-slate-400">
                         Best-effort acoustic pitch &amp; timbre filter (stored locally, not cryptographic biometric security). Active on desktop browsers that allow parallel audio analysis.
                       </div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Toggle3D
                       disabled={!ownerVoiceProfile}
                       checked={ownerVoiceOnly && Boolean(ownerVoiceProfile)}
-                      onChange={(e) => onToggleOwnerVoiceOnly(e.target.checked)}
-                      className="h-5 w-5 accent-fuchsia-400 disabled:opacity-40"
+                      label="Listen only to my enrolled voice"
+                      onChange={(checked) => onToggleOwnerVoiceOnly(checked)}
                     />
-                  </label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -635,9 +665,9 @@ export function SettingsScreen({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-y border-slate-800/80 py-5">
+              <div className="neha-3d-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
                 <div>
-                  <div className="text-sm font-medium text-slate-100">
+                  <div className="text-sm font-semibold text-slate-100">
                     Current state: {touchGuardActive ? 'Protected' : 'Off'}
                   </div>
                   <div className="mt-1 text-xs text-slate-400">
@@ -648,34 +678,32 @@ export function SettingsScreen({
                 <button
                   type="button"
                   onClick={() => onToggleTouchGuard(!touchGuardActive)}
-                  className="neha-start-pill min-h-[46px] rounded-full px-6 text-sm font-semibold text-white transition-all hover:brightness-110"
+                  className={`min-h-[48px] rounded-full px-6 text-sm font-semibold text-white ${
+                    touchGuardActive ? 'neha-stop-pill' : 'neha-start-pill'
+                  }`}
                 >
                   {touchGuardActive ? 'Disable Touch Guard' : 'Activate Touch Guard'}
                 </button>
               </div>
 
               <div className="space-y-3">
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+                <div className="neha-3d-card flex min-h-[60px] items-center justify-between gap-4 rounded-2xl px-4 py-3">
                   <div>
-                    <div className="text-sm font-medium text-slate-100">Alert alarm siren on unauthorized touch</div>
+                    <div className="text-sm font-semibold text-slate-100">Alert alarm siren on unauthorized touch</div>
                     <div className="text-xs text-slate-400">Plays a loud alternating siren until you press and hold to unlock.</div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Toggle3D
                     checked={touchGuardSettings.alarmEnabled}
-                    onChange={(e) =>
-                      onUpdateTouchGuardSettings({
-                        ...touchGuardSettings,
-                        alarmEnabled: e.target.checked,
-                      })
+                    label="Alert alarm siren on unauthorized touch"
+                    onChange={(checked) =>
+                      onUpdateTouchGuardSettings({ ...touchGuardSettings, alarmEnabled: checked })
                     }
-                    className="h-5 w-5 accent-fuchsia-400"
                   />
-                </label>
+                </div>
 
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4">
+                <div className="neha-3d-card flex min-h-[60px] items-center justify-between gap-4 rounded-2xl px-4 py-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-100">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-100">
                       <Camera className="h-4 w-4 text-fuchsia-300" />
                       <span>Capture front-camera intruder photo</span>
                     </div>
@@ -683,21 +711,20 @@ export function SettingsScreen({
                       Takes a snapshot locally when someone touches the protected screen and saves it below for your review. Shows an active camera indicator while capturing.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Toggle3D
                     checked={touchGuardSettings.cameraCaptureEnabled}
-                    onChange={(e) =>
+                    label="Capture front-camera intruder photo"
+                    onChange={(checked) =>
                       onUpdateTouchGuardSettings({
                         ...touchGuardSettings,
-                        cameraCaptureEnabled: e.target.checked,
+                        cameraCaptureEnabled: checked,
                       })
                     }
-                    className="h-5 w-5 accent-fuchsia-400"
                   />
-                </label>
+                </div>
               </div>
 
-              <div className="space-y-3 border-t border-slate-800/80 pt-5">
+              <div className="space-y-3 border-t border-sky-400/20 pt-5">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-display text-base font-semibold text-white">
                     Intruder Alert Photos ({intruderCaptures.length})
@@ -706,7 +733,7 @@ export function SettingsScreen({
                     <button
                       type="button"
                       onClick={onClearIntruderCaptures}
-                      className="text-xs text-rose-300 hover:text-rose-200"
+                      className="neha-3d-btn-danger rounded-xl px-3 py-1.5 text-xs font-semibold"
                     >
                       Clear all
                     </button>
@@ -722,7 +749,7 @@ export function SettingsScreen({
                     {intruderCaptures.map((cap) => (
                       <article
                         key={cap.id}
-                        className="overflow-hidden rounded-2xl border border-rose-500/30 bg-[#06091A]"
+                        className="neha-3d-card overflow-hidden rounded-2xl border-rose-500/35"
                       >
                         {cap.photoDataUrl ? (
                           <img
@@ -748,7 +775,7 @@ export function SettingsScreen({
                             type="button"
                             onClick={() => onDeleteIntruderCapture(cap.id)}
                             aria-label="Delete alert photo"
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300"
+                            className="neha-3d-btn-danger inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -787,12 +814,12 @@ export function SettingsScreen({
                   value={remTitle}
                   onChange={(e) => setRemTitle(e.target.value)}
                   placeholder="Reminder or alarm label"
-                  className="min-h-[44px] rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  className="neha-3d-inset min-h-[46px] rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                 />
                 <select
                   value={remKind}
                   onChange={(e) => setRemKind(e.target.value as 'alarm' | 'reminder')}
-                  className="min-h-[44px] rounded-xl border border-slate-700/80 bg-[#070D19] px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                  className="neha-3d-inset min-h-[46px] rounded-xl px-3 text-sm text-slate-100 focus:outline-none"
                 >
                   <option value="reminder">Reminder</option>
                   <option value="alarm">Alarm</option>
@@ -804,25 +831,25 @@ export function SettingsScreen({
                   value={remMinutes}
                   onChange={(e) => setRemMinutes(e.target.value)}
                   aria-label="Minutes from now"
-                  className="font-mono-tabular min-h-[44px] rounded-xl border border-slate-700/80 bg-[#070D19] px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                  className="neha-3d-inset font-mono-tabular min-h-[46px] rounded-xl px-3 text-sm text-slate-100 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                  className="neha-3d-btn-cyan inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl px-5 text-sm font-bold"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Add</span>
                 </button>
               </form>
 
-              <div className="divide-y divide-slate-800/80 border-t border-slate-800/80">
+              <div className="space-y-2.5 pt-2">
                 {reminders.length === 0 ? (
-                  <p className="py-6 text-sm text-slate-400">No reminders or alarms scheduled yet.</p>
+                  <p className="py-4 text-sm text-slate-400">No reminders or alarms scheduled yet.</p>
                 ) : (
                   reminders.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-4 py-3.5">
+                    <div key={r.id} className="neha-3d-card flex items-center justify-between gap-4 rounded-2xl px-4 py-3">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-slate-100">{r.title}</div>
+                        <div className="truncate text-sm font-semibold text-slate-100">{r.title}</div>
                         <div className="font-mono-tabular mt-0.5 text-xs text-slate-400">
                           {r.kind === 'alarm' ? 'Alarm' : 'Reminder'} ·{' '}
                           {new Date(r.triggerAt).toLocaleString()} ·{' '}
@@ -833,7 +860,7 @@ export function SettingsScreen({
                         type="button"
                         onClick={() => onDeleteReminder(r.id)}
                         aria-label={`Delete ${r.title}`}
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-950/50 hover:text-rose-300"
+                        className="neha-3d-btn-danger inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -856,40 +883,40 @@ export function SettingsScreen({
               </div>
 
               {device ? (
-                <dl className="grid grid-cols-1 gap-4 border-y border-slate-800/80 py-5 sm:grid-cols-2">
-                  <div>
+                <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">Battery</dt>
-                    <dd className="font-mono-tabular mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="font-mono-tabular mt-1 text-sm font-semibold text-emerald-300">
                       {device.batteryLevel} · {device.charging}
                     </dd>
                   </div>
-                  <div>
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">Network</dt>
-                    <dd className="mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="mt-1 text-sm font-semibold text-slate-100">
                       {device.online ? 'Online' : 'Offline'}
                     </dd>
                   </div>
-                  <div>
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">RAM</dt>
-                    <dd className="font-mono-tabular mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="font-mono-tabular mt-1 text-sm font-semibold text-cyan-200">
                       {device.memoryGb}
                     </dd>
                   </div>
-                  <div>
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">Storage</dt>
-                    <dd className="font-mono-tabular mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="font-mono-tabular mt-1 text-sm font-semibold text-cyan-200">
                       {device.storageInfo}
                     </dd>
                   </div>
-                  <div>
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">Microphone permission</dt>
-                    <dd className="mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="mt-1 text-sm font-semibold text-slate-100">
                       {device.micPermission}
                     </dd>
                   </div>
-                  <div>
+                  <div className="neha-3d-card rounded-2xl p-4">
                     <dt className="text-xs text-slate-400">Viewport &amp; timezone</dt>
-                    <dd className="font-mono-tabular mt-0.5 text-sm font-medium text-slate-100">
+                    <dd className="font-mono-tabular mt-1 text-sm font-semibold text-slate-100">
                       {device.screen} · {device.timezone}
                     </dd>
                   </div>
@@ -898,7 +925,25 @@ export function SettingsScreen({
                 <p className="text-sm text-slate-400">Reading device status…</p>
               )}
 
-              <div className="space-y-2 text-xs leading-relaxed text-slate-400">
+              <div className="space-y-3 text-xs leading-relaxed text-slate-400">
+                {isNativeAndroid() ? (
+                  <div className="flex flex-wrap gap-3 pb-1">
+                    <button
+                      type="button"
+                      onClick={openNativeAccessibilitySettings}
+                      className="neha-3d-btn-accent inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold"
+                    >
+                      <span>Enable Accessibility Service (Apps &amp; WhatsApp)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={startNativeVoiceGuardian}
+                      className="neha-3d-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold text-sky-100"
+                    >
+                      <span>Start Background Voice Guardian</span>
+                    </button>
+                  </div>
+                ) : null}
                 <p>
                   <strong className="text-slate-200">Native Android controls &amp; Accessibility:</strong>{' '}
                   Browsers cannot control system flashlight, cellular calls, WhatsApp UI, or AccessibilityService gestures directly. Full Java implementations for <span className="font-mono-tabular text-cyan-200">NehaAccessibilityService</span>, <span className="font-mono-tabular text-cyan-200">VoiceGuardianService</span>, and <span className="font-mono-tabular text-cyan-200">DeviceHealthHelper</span> are ready inside the <strong>Android Java Source</strong> tab.
@@ -930,9 +975,9 @@ export function SettingsScreen({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-700/90 bg-[#070D19] px-4 text-sm font-medium text-slate-200 transition-colors hover:border-cyan-500/60 hover:text-cyan-200"
+                  className="neha-3d-btn inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-semibold text-sky-100 hover:text-white"
                 >
-                  <FileUp className="h-4 w-4" />
+                  <FileUp className="h-4 w-4 text-cyan-300" />
                   <span>Choose file</span>
                 </button>
                 {attachment ? (
@@ -955,7 +1000,7 @@ export function SettingsScreen({
                   rows={3}
                   value={studioPrompt}
                   onChange={(e) => setStudioPrompt(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  className="neha-3d-inset mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
 
@@ -968,7 +1013,7 @@ export function SettingsScreen({
                   setAttachment(null);
                   onBack();
                 }}
-                className="min-h-[46px] rounded-xl bg-cyan-500 px-6 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-45"
+                className="neha-3d-btn-cyan min-h-[48px] rounded-xl px-6 text-sm font-bold"
               >
                 Analyze with NEHA
               </button>
@@ -1000,23 +1045,23 @@ export function SettingsScreen({
                   value={newMemory}
                   onChange={(e) => setNewMemory(e.target.value)}
                   placeholder="Add a preference or fact for NEHA to remember"
-                  className="min-h-[44px] flex-1 rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  className="neha-3d-inset min-h-[46px] flex-1 rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-5 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                  className="neha-3d-btn-cyan inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl px-5 text-sm font-bold"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Save</span>
                 </button>
               </form>
 
-              <div className="divide-y divide-slate-800/80 border-t border-slate-800/80">
+              <div className="space-y-2.5 pt-2">
                 {memories.length === 0 ? (
-                  <p className="py-6 text-sm text-slate-400">No saved memories yet.</p>
+                  <p className="py-4 text-sm text-slate-400">No saved memories yet.</p>
                 ) : (
                   memories.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between gap-4 py-3.5">
+                    <div key={m.id} className="neha-3d-card flex items-center justify-between gap-4 rounded-2xl px-4 py-3">
                       <div className="min-w-0">
                         <p className="text-sm text-slate-100">{m.text}</p>
                         <p className="font-mono-tabular mt-0.5 text-xs text-slate-500">{m.createdAt}</p>
@@ -1025,7 +1070,7 @@ export function SettingsScreen({
                         type="button"
                         onClick={() => onDeleteMemory(m.id)}
                         aria-label="Delete memory"
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-950/50 hover:text-rose-300"
+                        className="neha-3d-btn-danger inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1034,11 +1079,11 @@ export function SettingsScreen({
                 )}
               </div>
 
-              <div className="border-t border-slate-800/80 pt-4">
+              <div className="border-t border-sky-400/20 pt-4">
                 <button
                   type="button"
                   onClick={onClearTranscript}
-                  className="min-h-[44px] rounded-xl border border-slate-700/90 px-4 text-sm font-medium text-slate-300 transition-colors hover:border-rose-500/50 hover:text-rose-300"
+                  className="neha-3d-btn-danger min-h-[46px] rounded-xl px-5 text-sm font-semibold"
                 >
                   Clear conversation transcript
                 </button>
@@ -1083,7 +1128,7 @@ export function SettingsScreen({
                       type="text"
                       value={pName}
                       onChange={(e) => setPName(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                      className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1094,7 +1139,7 @@ export function SettingsScreen({
                       id="edit-gender"
                       value={pGender}
                       onChange={(e) => setPGender(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                      className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                     >
                       <option value="">Prefer not to say</option>
                       <option value="Male">Male</option>
@@ -1112,7 +1157,7 @@ export function SettingsScreen({
                       type="text"
                       value={pCaste}
                       onChange={(e) => setPCaste(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                      className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1126,7 +1171,7 @@ export function SettingsScreen({
                       max={120}
                       value={pAge}
                       onChange={(e) => setPAge(e.target.value)}
-                      className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-700/80 bg-[#070D19] px-3.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
+                      className="neha-3d-inset font-mono-tabular mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1134,7 +1179,7 @@ export function SettingsScreen({
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
                     type="submit"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-cyan-500 px-5 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                    className="neha-3d-btn-cyan inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-bold"
                   >
                     {profileSaved ? <Check className="h-4 w-4" /> : null}
                     <span>{profileSaved ? 'Saved' : 'Save profile'}</span>
@@ -1143,7 +1188,7 @@ export function SettingsScreen({
                   <button
                     type="button"
                     onClick={onLogout}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rose-500/40 px-5 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-950/40"
+                    className="neha-3d-btn-danger inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-semibold"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Logout</span>
@@ -1200,9 +1245,9 @@ export function SettingsScreen({
                         key={icon.file}
                         href={icon.href}
                         download={icon.file}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-sky-400/35 bg-[#06091A] px-2.5 text-xs font-medium text-sky-100 transition-colors hover:border-fuchsia-400/60 hover:text-white"
+                        className="neha-3d-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-sky-100 hover:text-white"
                       >
-                        <Download className="h-3 w-3 text-cyan-300" />
+                        <Download className="h-3.5 w-3.5 text-cyan-300" />
                         <span>{icon.label}</span>
                       </a>
                     ))}
@@ -1210,8 +1255,8 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
-                <div className="neha-scroll flex gap-1.5 overflow-x-auto pb-2 lg:max-h-[460px] lg:flex-col lg:overflow-y-auto lg:pb-0">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[248px_1fr]">
+                <div className="neha-scroll flex gap-2 overflow-x-auto pb-2 lg:max-h-[460px] lg:flex-col lg:overflow-y-auto lg:pb-0">
                   {ANDROID_SOURCE_FILES.map((file) => {
                     const selected = file.path === selectedAndroidFile.path;
                     return (
@@ -1222,25 +1267,27 @@ export function SettingsScreen({
                           setSelectedFilePath(file.path);
                           setCopiedCode(false);
                         }}
-                        className={`shrink-0 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                        className={`shrink-0 rounded-xl px-3.5 py-2.5 text-left ${
                           selected
-                            ? 'bg-cyan-500/15 text-cyan-200'
-                            : 'text-slate-400 hover:bg-slate-900/70 hover:text-slate-200'
+                            ? 'neha-3d-btn-accent text-white'
+                            : 'neha-3d-btn text-slate-300 hover:text-white'
                         }`}
                       >
-                        <div className="font-mono-tabular text-xs font-medium whitespace-nowrap">
+                        <div className="font-mono-tabular text-xs font-semibold whitespace-nowrap">
                           {file.label}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500">{file.phase}</div>
+                        <div className={`mt-0.5 text-[11px] ${selected ? 'text-sky-100/90' : 'text-slate-400'}`}>
+                          {file.phase}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-[#05080F]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-2.5">
+                <div className="neha-3d-card min-w-0 overflow-hidden rounded-2xl">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-400/20 bg-[#070B1F]/75 px-4 py-3">
                     <div className="min-w-0">
-                      <div className="font-mono-tabular truncate text-xs text-cyan-200">
+                      <div className="font-mono-tabular truncate text-xs font-semibold text-cyan-200">
                         {selectedAndroidFile.path}
                       </div>
                       <div className="truncate text-[11px] text-slate-400">
@@ -1251,7 +1298,7 @@ export function SettingsScreen({
                       <button
                         type="button"
                         onClick={handleCopyAndroid}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700/80 px-2.5 text-xs text-slate-200 hover:border-cyan-500/50 hover:text-cyan-200"
+                        className="neha-3d-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-slate-100"
                       >
                         {copiedCode ? <Check className="h-3.5 w-3.5 text-cyan-300" /> : <Copy className="h-3.5 w-3.5" />}
                         <span>{copiedCode ? 'Copied' : 'Copy'}</span>
@@ -1259,14 +1306,14 @@ export function SettingsScreen({
                       <button
                         type="button"
                         onClick={handleDownloadAndroid}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-cyan-500/90 px-2.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+                        className="neha-3d-btn-cyan inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>Download</span>
                       </button>
                     </div>
                   </div>
-                  <pre className="neha-scroll max-h-[400px] overflow-auto p-4 font-mono-tabular text-xs leading-relaxed text-slate-200">
+                  <pre className="neha-scroll max-h-[400px] overflow-auto bg-[#040714] p-4 font-mono-tabular text-xs leading-relaxed text-slate-200">
                     <code>{selectedAndroidFile.content}</code>
                   </pre>
                 </div>

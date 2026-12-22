@@ -396,7 +396,7 @@ export function MainAssistantScreen({
             title="Settings"
             className="flex shrink-0 flex-col items-center gap-0.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
-            <span className="neha-settings-ring flex h-11 w-11 items-center justify-center rounded-full text-sky-100 transition-transform duration-150 hover:scale-105 active:scale-95 sm:h-12 sm:w-12">
+            <span className="neha-settings-ring flex h-11 w-11 items-center justify-center rounded-full text-sky-100 sm:h-12 sm:w-12">
               <Settings className="h-5 w-5 drop-shadow-[0_0_8px_rgba(56,189,248,0.85)] sm:h-6 sm:w-6" />
             </span>
             <span className="text-[10px] font-medium tracking-wide text-sky-100/95 sm:text-[11px]">
@@ -427,7 +427,7 @@ export function MainAssistantScreen({
           type="button"
           onClick={() => onOpenSettings('alarms')}
           title="Open Alarms & Reminders"
-          className="neha-neon-panel grid w-full grid-cols-3 items-center divide-x divide-sky-400/35 rounded-2xl px-2 py-2 text-left transition-colors hover:border-cyan-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-5 sm:py-2.5"
+          className="neha-neon-panel neha-3d-panel-press grid w-full grid-cols-3 items-center divide-x divide-sky-400/30 rounded-2xl px-2 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-5 sm:py-3"
         >
           <div className="flex items-center justify-center gap-2 pr-2 sm:justify-start sm:gap-3 sm:pr-4">
             <Calendar className="h-4 w-4 shrink-0 text-sky-300 drop-shadow-[0_0_8px_rgba(56,189,248,0.75)] sm:h-5 sm:w-5" />
@@ -520,13 +520,13 @@ export function MainAssistantScreen({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCityPickerOpen((v) => !v)}
-                className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-sky-400/30 px-2.5 text-[11px] font-medium text-sky-200 transition-colors hover:border-cyan-300 hover:text-white"
+                className="neha-3d-btn inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-[11px] font-semibold text-sky-100 hover:text-white"
               >
-                <MapPin className="h-3 w-3" />
+                <MapPin className="h-3.5 w-3.5 text-fuchsia-300" />
                 <span>{weather ? 'City' : 'Set City'}</span>
               </button>
               <button
@@ -534,7 +534,7 @@ export function MainAssistantScreen({
                 onClick={onRefreshWeather}
                 aria-label="Refresh weather"
                 title="Refresh live weather"
-                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-sky-400/30 text-sky-200 transition-colors hover:border-cyan-300 hover:text-white"
+                className="neha-3d-btn inline-flex h-[34px] w-[34px] items-center justify-center rounded-xl text-sky-100 hover:text-white"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${weatherLoading ? 'animate-spin' : ''}`} />
               </button>
@@ -542,19 +542,19 @@ export function MainAssistantScreen({
           </div>
 
           {cityPickerOpen ? (
-            <form onSubmit={handleCitySubmit} className="mt-2.5 flex items-center gap-2 border-t border-sky-400/20 pt-2.5">
+            <form onSubmit={handleCitySubmit} className="mt-3 flex items-center gap-2 border-t border-sky-400/20 pt-3">
               <input
                 type="text"
                 value={cityDraft}
                 onChange={(e) => setCityDraft(e.target.value)}
                 placeholder="Enter city (e.g. Guwahati, Delhi, Mumbai)…"
                 aria-label="City name"
-                className="min-h-[36px] flex-1 rounded-xl border border-sky-400/30 bg-[#06091A] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                className="neha-3d-inset min-h-[40px] flex-1 rounded-xl px-3.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!cityDraft.trim()}
-                className="inline-flex min-h-[36px] items-center rounded-xl bg-cyan-500 px-3 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40"
+                className="neha-3d-btn-cyan inline-flex min-h-[40px] items-center rounded-xl px-4 text-xs font-bold"
               >
                 Save
               </button>
@@ -562,7 +562,7 @@ export function MainAssistantScreen({
                 type="button"
                 onClick={() => setCityPickerOpen(false)}
                 aria-label="Close city input"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                className="neha-3d-btn inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl text-slate-300 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -601,7 +601,7 @@ export function MainAssistantScreen({
                   type="button"
                   onClick={onToggleStartStop}
                   aria-pressed={isActive}
-                  className={`flex min-h-[58px] min-w-[206px] items-center justify-center gap-3 rounded-full px-8 py-3 font-display text-xl font-bold italic tracking-[0.08em] text-white transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050614] sm:min-h-[64px] sm:min-w-[238px] sm:text-2xl ${
+                  className={`flex min-h-[58px] min-w-[206px] items-center justify-center gap-3 rounded-full px-8 py-3 font-display text-xl font-bold italic tracking-[0.08em] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050614] sm:min-h-[64px] sm:min-w-[238px] sm:text-2xl ${
                     isActive ? 'neha-stop-pill' : 'neha-start-pill'
                   }`}
                 >
@@ -635,14 +635,14 @@ export function MainAssistantScreen({
                 </h2>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 {torchOn && onTurnOffTorch ? (
                   <button
                     type="button"
                     onClick={onTurnOffTorch}
                     title="Turn off flashlight"
                     aria-label="Turn off flashlight"
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/30"
+                    className="neha-3d-btn inline-flex h-9 items-center gap-1.5 rounded-xl border-amber-400/60 px-2.5 text-xs font-semibold text-amber-200"
                   >
                     <Flashlight className="h-3.5 w-3.5" />
                     <span>Torch ON</span>
@@ -653,7 +653,7 @@ export function MainAssistantScreen({
                   onClick={() => setAttachOpen((v) => !v)}
                   title="Attach photo, PDF, doc, or tools"
                   aria-label="Attach photo, PDF, doc, or tools"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sky-300/85 transition-colors hover:bg-sky-500/15 hover:text-cyan-200"
+                  className="neha-3d-btn inline-flex h-9 w-9 items-center justify-center rounded-xl text-sky-200 hover:text-cyan-200"
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>
@@ -663,7 +663,7 @@ export function MainAssistantScreen({
                     onClick={onClearTranscript}
                     title="Clear conversation"
                     aria-label="Clear conversation"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300"
+                    className="neha-3d-btn-danger inline-flex h-9 w-9 items-center justify-center rounded-xl"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -689,7 +689,7 @@ export function MainAssistantScreen({
                   return (
                     <div
                       key={msg.id}
-                      className="rounded-xl border border-amber-400/25 bg-amber-950/25 px-3 py-2 text-xs text-amber-200"
+                      className="neha-3d-card rounded-xl border-amber-400/35 px-3 py-2 text-xs text-amber-200"
                     >
                       {msg.text}
                     </div>
@@ -729,12 +729,12 @@ export function MainAssistantScreen({
                             href={sanitizeActionUrl(msg.actionLink.url) || '#'}
                             target={msg.actionLink.kind === 'tel' ? undefined : '_blank'}
                             rel={msg.actionLink.kind === 'tel' ? undefined : 'noopener noreferrer'}
-                            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:brightness-110 ${
+                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold ${
                               msg.actionLink.kind === 'whatsapp'
-                                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                                ? 'neha-3d-btn-emerald'
                                 : msg.actionLink.kind === 'tel'
-                                ? 'border-sky-400/50 bg-sky-500/20 text-sky-100'
-                                : 'border-fuchsia-400/50 bg-gradient-to-r from-fuchsia-600/35 to-sky-500/35 text-white'
+                                ? 'neha-3d-btn text-sky-100'
+                                : 'neha-3d-btn-accent'
                             }`}
                           >
                             {msg.actionLink.kind === 'tel' ? (
@@ -764,8 +764,8 @@ export function MainAssistantScreen({
 
             {/* Inline Attach / Add Tool Popover */}
             {attachOpen ? (
-              <div className="border-t border-sky-400/25 bg-[#080C22]/98 p-3">
-                <div className="mb-2 flex items-center justify-between">
+              <div className="border-t border-sky-400/25 bg-[#080C22]/98 p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-200">
                     Attach / Add Tools
                   </span>
@@ -773,16 +773,16 @@ export function MainAssistantScreen({
                     type="button"
                     onClick={() => setAttachOpen(false)}
                     aria-label="Close attach menu"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:text-white"
+                    className="neha-3d-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-fuchsia-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <ImageIcon className="h-4 w-4 shrink-0 text-fuchsia-300" />
                     <span className="truncate">Photo / Image</span>
@@ -790,7 +790,7 @@ export function MainAssistantScreen({
                   <button
                     type="button"
                     onClick={() => videoInputRef.current?.click()}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-rose-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Video className="h-4 w-4 shrink-0 text-rose-300" />
                     <span className="truncate">Video Analysis</span>
@@ -798,7 +798,7 @@ export function MainAssistantScreen({
                   <button
                     type="button"
                     onClick={() => docInputRef.current?.click()}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-cyan-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <FileText className="h-4 w-4 shrink-0 text-cyan-300" />
                     <span className="truncate">PDF / Audio / File</span>
@@ -809,7 +809,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       onOpenCamera();
                     }}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-pink-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Camera className="h-4 w-4 shrink-0 text-pink-300" />
                     <span className="truncate">Live Camera</span>
@@ -820,7 +820,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       onTakeScreenshot();
                     }}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-amber-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <MonitorDown className="h-4 w-4 shrink-0 text-amber-300" />
                     <span className="truncate">Screenshot</span>
@@ -832,7 +832,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       inputRef.current?.focus();
                     }}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-emerald-400/50 hover:bg-sky-900/40"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Code2 className="h-4 w-4 shrink-0 text-emerald-300" />
                     <span className="truncate">Write &amp; Run Code</span>
@@ -844,14 +844,14 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       inputRef.current?.focus();
                     }}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 text-xs font-medium text-sky-100 hover:border-violet-400/50 hover:bg-sky-900/40 sm:col-span-3"
+                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100 sm:col-span-3"
                   >
                     <BookOpen className="h-4 w-4 shrink-0 text-violet-300" />
                     <span className="truncate">Study, Math, Translation &amp; Research Helper</span>
                   </button>
                 </div>
                 {attachError ? (
-                  <p className="mt-2 text-xs text-rose-300">{attachError}</p>
+                  <p className="mt-2.5 text-xs text-rose-300">{attachError}</p>
                 ) : null}
               </div>
             ) : null}
@@ -874,7 +874,7 @@ export function MainAssistantScreen({
 
             {/* Pending attachment preview chip */}
             {pendingAttachment ? (
-              <div className="flex items-center justify-between gap-2 border-t border-sky-400/20 bg-[#070C20] px-3 py-1.5 text-xs text-sky-200">
+              <div className="neha-3d-card mx-3 mb-1.5 flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-sky-200">
                 <div className="flex min-w-0 items-center gap-2">
                   <FileText className="h-3.5 w-3.5 shrink-0 text-fuchsia-300" />
                   <span className="truncate font-medium">{pendingAttachment.name}</span>
@@ -886,7 +886,7 @@ export function MainAssistantScreen({
                   type="button"
                   onClick={() => setPendingAttachment(null)}
                   aria-label="Remove attachment"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:text-rose-300"
+                  className="neha-3d-btn inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-300 hover:text-rose-300"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -896,17 +896,15 @@ export function MainAssistantScreen({
             {/* Clean inline text input with Attach (+) trigger */}
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-t border-sky-400/20 bg-[#06091A]/90 px-3 py-2"
+              className="flex items-center gap-2.5 border-t border-sky-400/20 bg-[#06091A]/90 px-3 py-2.5"
             >
               <button
                 type="button"
                 onClick={() => setAttachOpen((v) => !v)}
                 aria-label="Add attachment or tool"
                 title="Attach photo, PDF, doc, or tools"
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
-                  attachOpen
-                    ? 'border-fuchsia-400/70 bg-fuchsia-600/25 text-white'
-                    : 'border-sky-400/30 bg-sky-950/35 text-sky-200 hover:border-cyan-300 hover:text-white'
+                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  attachOpen ? 'neha-3d-btn-accent' : 'neha-3d-btn text-sky-200 hover:text-white'
                 }`}
               >
                 <Plus className={`h-4 w-4 transition-transform ${attachOpen ? 'rotate-45' : ''}`} />
@@ -918,13 +916,13 @@ export function MainAssistantScreen({
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type a message or ask Neha…"
                 aria-label="Message Neha"
-                className="min-h-[38px] flex-1 bg-transparent px-1 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                className="neha-3d-inset min-h-[40px] flex-1 rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!draft.trim() && !pendingAttachment}
                 aria-label="Send message"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-sky-500 text-white transition-opacity hover:opacity-95 disabled:opacity-35"
+                className="neha-3d-btn-accent inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -937,7 +935,7 @@ export function MainAssistantScreen({
           type="button"
           onClick={() => onOpenSettings('device')}
           title="View full Device Health & Permissions"
-          className="neha-neon-panel grid w-full grid-cols-3 divide-x divide-sky-400/35 rounded-2xl px-2 py-2 text-left transition-colors hover:border-cyan-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-6 sm:py-2.5"
+          className="neha-neon-panel neha-3d-panel-press grid w-full grid-cols-3 divide-x divide-sky-400/30 rounded-2xl px-2 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:px-6 sm:py-3"
         >
           <div className="flex items-center justify-center gap-2 pr-2 sm:gap-3">
             {health?.isCharging ? (

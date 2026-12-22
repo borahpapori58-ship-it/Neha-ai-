@@ -188,18 +188,16 @@ function CodeBlock({
     : '';
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl border border-slate-700/60 bg-[#05080F]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-3 py-1.5 text-xs text-slate-400">
-        <span className="font-mono-tabular lowercase text-cyan-300/90">{lang}</span>
-        <div className="flex flex-wrap items-center gap-1">
+    <div className="neha-3d-card my-2.5 overflow-hidden rounded-xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-400/20 bg-[#070B1E]/70 px-3 py-2 text-xs text-slate-400">
+        <span className="font-mono-tabular lowercase text-cyan-300/95">{lang}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
           {canRunLive ? (
             <button
               type="button"
               onClick={handleToggleRun}
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold transition-colors ${
-                running
-                  ? 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                  : 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+              className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold ${
+                running ? 'neha-3d-btn-danger' : 'neha-3d-btn-emerald'
               }`}
             >
               {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
@@ -213,7 +211,7 @@ function CodeBlock({
                   `Please trace this ${lang} code step by step, show its exact expected output, and mention any bugs or improvements:\n\`\`\`${lang}\n${code}\n\`\`\``
                 )
               }
-              className="inline-flex items-center gap-1 rounded bg-fuchsia-500/20 px-2 py-0.5 text-xs font-medium text-fuchsia-200 transition-colors hover:bg-fuchsia-500/30"
+              className="neha-3d-btn-accent inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold"
             >
               <Sparkles className="h-3 w-3" />
               <span>Trace Output</span>
@@ -224,7 +222,7 @@ function CodeBlock({
             type="button"
             onClick={handleDownload}
             title="Download code file"
-            className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-slate-300 transition-colors hover:bg-slate-800/80 hover:text-cyan-300"
+            className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
           >
             <Download className="h-3.5 w-3.5" />
           </button>
@@ -232,7 +230,7 @@ function CodeBlock({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-slate-300 transition-colors hover:bg-slate-800/80 hover:text-cyan-300"
+            className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-cyan-300" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>

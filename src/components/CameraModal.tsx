@@ -146,9 +146,9 @@ export function CameraModal({
               onClose();
             }}
             aria-label="Close camera"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="neha-3d-btn inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-200 hover:text-white"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -187,7 +187,7 @@ export function CameraModal({
                   setCapturedUrl(null);
                   void startCamera(facing);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-600/70 px-4 text-sm font-medium text-slate-200 hover:bg-slate-800"
+                className="neha-3d-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold text-slate-100"
               >
                 <RefreshCw className="h-4 w-4" />
                 Retake
@@ -195,7 +195,7 @@ export function CameraModal({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/50 bg-sky-500/15 px-4 text-sm font-medium text-sky-200 hover:bg-sky-500/25"
+                className="neha-3d-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold text-sky-200"
               >
                 <Download className="h-4 w-4" />
                 Save Photo
@@ -203,7 +203,7 @@ export function CameraModal({
               <button
                 type="button"
                 onClick={handleAskNeha}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-sky-500 px-4 text-sm font-semibold text-white hover:opacity-95"
+                className="neha-3d-btn-accent inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold"
               >
                 <Sparkles className="h-4 w-4" />
                 Ask Neha
@@ -215,7 +215,7 @@ export function CameraModal({
                 type="button"
                 onClick={handleFlip}
                 disabled={Boolean(error)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-400/35 px-4 text-sm text-sky-200 hover:bg-sky-500/15 disabled:opacity-40"
+                className="neha-3d-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-semibold text-sky-100"
               >
                 <RefreshCw className="h-4 w-4" />
                 Flip
@@ -224,7 +224,7 @@ export function CameraModal({
                 type="button"
                 onClick={handleCapture}
                 disabled={Boolean(error) || starting}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-fuchsia-600 to-sky-500 px-7 text-sm font-bold text-white shadow-lg hover:brightness-110 disabled:opacity-40"
+                className="neha-start-pill inline-flex min-h-[48px] items-center gap-2 rounded-full px-7 text-sm font-bold text-white disabled:opacity-40"
               >
                 <Camera className="h-5 w-5" />
                 Capture
