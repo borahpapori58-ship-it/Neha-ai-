@@ -1,0 +1,43 @@
+{
+  "name": "NEHA AI",
+  "short_name": "NEHA AI",
+  "description": "NEHA AI — Your Smart Companion. Multilingual Gemini-powered voice assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050614",
+  "theme_color": "#050614",
+  "icons": [
+    {
+      "src": "/android-icons/ic_launcher_mdpi.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-icons/ic_launcher_hdpi.png",
+      "sizes": "72x72",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-icons/ic_launcher_xhdpi.png",
+      "sizes": "96x96",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-icons/ic_launcher_xxhdpi.png",
+      "sizes": "144x144",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-icons/ic_launcher_xxxhdpi.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/android-icons/playstore_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

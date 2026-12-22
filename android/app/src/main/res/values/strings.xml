@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEHA AI</string>
+    <string name="accessibility_service_description">Allows NEHA AI to assist you with spoken app actions, screen reading, and WhatsApp message sending when you explicitly enable this service.</string>
+</resources>

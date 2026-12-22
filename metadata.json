@@ -1,0 +1,6 @@
+{
+  "name": "NEHA AI",
+  "description": "Multilingual Gemini-powered voice assistant and companion featuring a futuristic animated holographic orb, live digital clock, speech recognition, natural voice synthesis, device health, reminders, long-term memory, and downloadable native Android Java source code.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

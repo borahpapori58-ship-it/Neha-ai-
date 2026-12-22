@@ -1,0 +1,62 @@
+name: Build NEHA AI Android APK & AAB
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Copy NEHA AI launcher icons into Android mipmap folders
+        run: |
+          mkdir -p android/app/src/main/res/mipmap-mdpi
+          mkdir -p android/app/src/main/res/mipmap-hdpi
+          mkdir -p android/app/src/main/res/mipmap-xhdpi
+          mkdir -p android/app/src/main/res/mipmap-xxhdpi
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp public/android-icons/ic_launcher_mdpi.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          cp public/android-icons/ic_launcher_hdpi.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          cp public/android-icons/ic_launcher_xhdpi.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          cp public/android-icons/ic_launcher_xxhdpi.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          cp public/android-icons/ic_launcher_xxxhdpi.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp public/android-icons/ic_launcher_round_xxxhdpi.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          cp public/android-icons/ic_launcher_round_xxxhdpi.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
+          cp public/android-icons/ic_launcher_round_xxxhdpi.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+          cp public/android-icons/ic_launcher_round_xxxhdpi.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+          cp public/android-icons/ic_launcher_round_xxxhdpi.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK and App Bundle (AAB)
+        working-directory: android
+        run: gradle assembleDebug bundleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEHA-AI-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEHA-AI-AAB
+          path: android/app/build/outputs/bundle/debug/app-debug.aab

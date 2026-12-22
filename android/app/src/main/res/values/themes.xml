@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NehaAI" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#06B6D4</item>
+        <item name="colorPrimaryVariant">#0284C7</item>
+        <item name="colorSecondary">#A855F7</item>
+        <item name="android:windowBackground">#050614</item>
+        <item name="android:statusBarColor">#050614</item>
+        <item name="android:navigationBarColor">#050614</item>
+    </style>
+</resources>
