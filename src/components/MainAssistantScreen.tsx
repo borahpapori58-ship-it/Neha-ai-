@@ -377,7 +377,7 @@ export function MainAssistantScreen({
         }}
       />
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-3 px-4 pt-3 pb-4 sm:gap-3.5 sm:px-6 sm:pt-4 sm:pb-6">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-3.5 px-4 pt-3 pb-5 sm:gap-4 sm:px-6 sm:pt-4 sm:pb-6">
         {/* Topmost Time Greeting & Stylish User Name + Circular Settings Button */}
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 pr-14">
@@ -627,7 +627,7 @@ export function MainAssistantScreen({
             aria-label="Live conversation transcript"
             className="neha-neon-panel relative flex h-[310px] min-h-0 flex-col overflow-hidden rounded-2xl sm:h-[350px] lg:h-full lg:min-h-[420px]"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-sky-400/25 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-sky-300/30 bg-gradient-to-b from-indigo-900/50 via-slate-900/40 to-transparent px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_10px_rgba(0,0,0,0.35)]">
               <div className="flex items-center gap-2">
                 <MessageCircle className="h-4 w-4 text-sky-300 drop-shadow-[0_0_8px_rgba(56,189,248,0.85)] sm:h-5 sm:w-5" />
                 <h2 className="font-display text-sm font-semibold text-sky-200 sm:text-base">
@@ -764,7 +764,7 @@ export function MainAssistantScreen({
 
             {/* Inline Attach / Add Tool Popover */}
             {attachOpen ? (
-              <div className="border-t border-sky-400/25 bg-[#080C22]/98 p-3.5">
+              <div className="border-t border-sky-300/30 bg-gradient-to-b from-[#131d47]/98 to-[#070b1e]/98 p-3.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.12),inset_0_10px_20px_rgba(0,0,0,0.45)]">
                 <div className="mb-2.5 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-200">
                     Attach / Add Tools
@@ -857,7 +857,7 @@ export function MainAssistantScreen({
             ) : null}
 
             {/* Live Status Line inside Transcript Card */}
-            <div className="flex items-center justify-center gap-2 border-t border-sky-400/20 bg-sky-950/25 px-4 py-1.5 text-xs text-cyan-200 sm:text-sm">
+            <div className="flex items-center justify-center gap-2 border-t border-sky-300/25 bg-gradient-to-b from-sky-950/55 to-[#06091A]/85 px-4 py-1.5 text-xs text-cyan-200 shadow-[inset_0_2px_6px_rgba(0,0,0,0.55)] sm:text-sm">
               <div className="flex items-center gap-[3px]" aria-hidden="true">
                 {MINI_BAR_HEIGHTS.map((h, i) => (
                   <span
@@ -896,7 +896,7 @@ export function MainAssistantScreen({
             {/* Clean inline text input with Attach (+) trigger */}
             <form
               onSubmit={handleSubmit}
-              className="flex items-center gap-2.5 border-t border-sky-400/20 bg-[#06091A]/90 px-3 py-2.5"
+              className="flex items-center gap-2.5 border-t border-sky-300/25 bg-gradient-to-b from-[#10183c]/95 to-[#06091b]/98 px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
             >
               <button
                 type="button"
