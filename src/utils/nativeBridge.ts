@@ -5,13 +5,20 @@ interface NehaNativeInterface {
   hasApiKey: () => boolean;
   openApiKeyScreen: () => void;
   openAccessibilitySettings: () => void;
+  isAccessibilityEnabled?: () => boolean;
   startVoiceGuardian: () => void;
   stopVoiceGuardian: () => void;
   setTorch: (enabled: boolean) => boolean;
   launchApp: (appName: string) => boolean;
+  openPlayStoreApp?: (query: string, mode: string) => boolean;
+  uninstallApp?: (appName: string) => boolean;
+  performGesture?: (gesture: string, xPercent: number, yPercent: number, targetText: string) => boolean;
   getDeviceHealthJson: () => string;
   callChatAsync: (requestId: string, payloadJson: string) => void;
   callTtsAsync: (requestId: string, payloadJson: string) => void;
+  playAudioBase64Async?: (requestId: string, base64Data: string, mimeType: string, speed: number) => void;
+  speakNativeTtsAsync?: (requestId: string, text: string, langCode: string, rate: number, pitch: number) => void;
+  stopNativeAudio?: () => void;
   openExternalUrl: (url: string) => void;
 }
 
@@ -21,21 +28,33 @@ declare global {
   interface Window {
     NehaNative?: NehaNativeInterface;
     __nehaNativeResolve?: (requestId: string, jsonStr: string) => void;
+    __nehaNativeAudioStarted?: (requestId: string) => void;
     __nehaNativeBackPressed?: () => boolean;
   }
 }
 
 const pendingCalls = new Map<string, PendingResolver>();
+const pendingStartCallbacks = new Map<string, () => void>();
 let callSeq = 0;
 
 function ensureResolverRegistered() {
   if (typeof window === 'undefined') return;
   if (!window.__nehaNativeResolve) {
     window.__nehaNativeResolve = (requestId: string, jsonStr: string) => {
+      pendingStartCallbacks.delete(requestId);
       const resolver = pendingCalls.get(requestId);
       if (resolver) {
         pendingCalls.delete(requestId);
         resolver(jsonStr);
+      }
+    };
+  }
+  if (!window.__nehaNativeAudioStarted) {
+    window.__nehaNativeAudioStarted = (requestId: string) => {
+      const cb = pendingStartCallbacks.get(requestId);
+      if (cb) {
+        pendingStartCallbacks.delete(requestId);
+        cb();
       }
     };
   }
@@ -105,6 +124,43 @@ export function launchNativeApp(appName: string): boolean {
   }
 }
 
+export function isNativeAccessibilityEnabled(): boolean {
+  try {
+    return Boolean(window.NehaNative?.isAccessibilityEnabled?.());
+  } catch {
+    return false;
+  }
+}
+
+export function openPlayStoreApp(query: string, mode: 'install' | 'update'): boolean {
+  try {
+    return Boolean(window.NehaNative?.openPlayStoreApp?.(query, mode));
+  } catch {
+    return false;
+  }
+}
+
+export function uninstallNativeApp(appName: string): boolean {
+  try {
+    return Boolean(window.NehaNative?.uninstallApp?.(appName));
+  } catch {
+    return false;
+  }
+}
+
+export function performNativeGesture(
+  gesture: string,
+  xPercent = 0.5,
+  yPercent = 0.5,
+  targetText = ''
+): boolean {
+  try {
+    return Boolean(window.NehaNative?.performGesture?.(gesture, xPercent, yPercent, targetText));
+  } catch {
+    return false;
+  }
+}
+
 export function readNativeDeviceHealth(): Partial<DeviceHealthSnapshot> | null {
   try {
     const raw = window.NehaNative?.getDeviceHealthJson?.();
@@ -158,6 +214,7 @@ export interface NativeTtsResult {
   ok: boolean;
   audioBase64?: string;
   mimeType?: string;
+  quotaExceeded?: boolean;
   error?: string;
 }
 
@@ -176,7 +233,7 @@ export function callNativeTts(payload: {
     const timer = window.setTimeout(() => {
       pendingCalls.delete(requestId);
       resolve({ ok: false, error: 'TTS request timed out.' });
-    }, 30000);
+    }, 8500);
 
     pendingCalls.set(requestId, (jsonStr) => {
       window.clearTimeout(timer);
@@ -195,4 +252,101 @@ export function callNativeTts(payload: {
       resolve({ ok: false, error: 'Failed to dispatch native TTS request.' });
     }
   });
+}
+
+export function playNativeAudio(
+  base64Data: string,
+  mimeType: string,
+  speed: number,
+  onStart?: () => void
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!isNativeAndroid() || !window.NehaNative?.playAudioBase64Async) {
+      resolve(false);
+      return;
+    }
+    ensureResolverRegistered();
+    const requestId = `play_${Date.now()}_${++callSeq}`;
+    if (onStart) {
+      pendingStartCallbacks.set(requestId, onStart);
+    }
+    const timer = window.setTimeout(() => {
+      pendingStartCallbacks.delete(requestId);
+      pendingCalls.delete(requestId);
+      resolve(false);
+    }, 60000);
+
+    pendingCalls.set(requestId, (jsonStr) => {
+      window.clearTimeout(timer);
+      pendingStartCallbacks.delete(requestId);
+      try {
+        const parsed = JSON.parse(jsonStr) as { ok?: boolean };
+        resolve(Boolean(parsed.ok));
+      } catch {
+        resolve(false);
+      }
+    });
+
+    try {
+      window.NehaNative.playAudioBase64Async(requestId, base64Data, mimeType || 'audio/wav', speed);
+    } catch {
+      window.clearTimeout(timer);
+      pendingStartCallbacks.delete(requestId);
+      pendingCalls.delete(requestId);
+      resolve(false);
+    }
+  });
+}
+
+export function speakNativeTts(
+  text: string,
+  langCode: string,
+  rate: number,
+  pitch: number,
+  onStart?: () => void
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!isNativeAndroid() || !window.NehaNative?.speakNativeTtsAsync) {
+      resolve(false);
+      return;
+    }
+    ensureResolverRegistered();
+    const requestId = `ntts_${Date.now()}_${++callSeq}`;
+    if (onStart) {
+      pendingStartCallbacks.set(requestId, onStart);
+    }
+    const timer = window.setTimeout(() => {
+      pendingStartCallbacks.delete(requestId);
+      pendingCalls.delete(requestId);
+      resolve(false);
+    }, 45000);
+
+    pendingCalls.set(requestId, (jsonStr) => {
+      window.clearTimeout(timer);
+      pendingStartCallbacks.delete(requestId);
+      try {
+        const parsed = JSON.parse(jsonStr) as { ok?: boolean };
+        resolve(Boolean(parsed.ok));
+      } catch {
+        resolve(false);
+      }
+    });
+
+    try {
+      window.NehaNative.speakNativeTtsAsync(requestId, text, langCode, rate, pitch);
+    } catch {
+      window.clearTimeout(timer);
+      pendingStartCallbacks.delete(requestId);
+      pendingCalls.delete(requestId);
+      resolve(false);
+    }
+  });
+}
+
+export function stopNativeAudio(): void {
+  try {
+    window.NehaNative?.stopNativeAudio?.();
+  } catch {
+    // ignore outside native APK
+  }
 }

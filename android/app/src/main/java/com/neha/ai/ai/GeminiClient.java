@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -33,7 +34,10 @@ public class GeminiClient {
             "gemini-helium",
             "gemini-4-hydrogen"
     };
-    private static final String TTS_MODEL = "gemini-3.8-flash-lite-tts";
+    private static final String[] TTS_MODELS = new String[]{
+            "gemini-3.8-flash-tts",
+            "gemini-3.8-flash-lite-tts"
+    };
     private static final int MAX_MESSAGE_CHARS = 12000;
     private static final int MAX_HISTORY_TURNS = 16;
     private static final int MAX_ATTACHMENT_BASE64_LEN = 10 * 1024 * 1024;
@@ -62,13 +66,22 @@ public class GeminiClient {
     }
 
     private final OkHttpClient client;
+    private final OkHttpClient ttsClient;
+    private final ConcurrentHashMap<String, Long> ttsCooldownUntil = new ConcurrentHashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public GeminiClient() {
         this.client = new OkHttpClient.Builder()
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(90, TimeUnit.SECONDS)
-                .writeTimeout(60, TimeUnit.SECONDS)
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(35, TimeUnit.SECONDS)
+                .writeTimeout(25, TimeUnit.SECONDS)
+                .callTimeout(40, TimeUnit.SECONDS)
+                .build();
+        this.ttsClient = new OkHttpClient.Builder()
+                .connectTimeout(6, TimeUnit.SECONDS)
+                .readTimeout(7, TimeUnit.SECONDS)
+                .writeTimeout(6, TimeUnit.SECONDS)
+                .callTimeout(8, TimeUnit.SECONDS)
                 .build();
     }
 
@@ -245,39 +258,75 @@ public class GeminiClient {
             JSONObject genConfig = new JSONObject();
             genConfig.put("speech_config", speechConfig);
 
-            JSONObject payload = new JSONObject();
-            payload.put("model", TTS_MODEL);
-            payload.put("input", inputArr);
-            payload.put("response_format", responseFormat);
-            payload.put("generation_config", genConfig);
-            payload.put("store", false);
+            JSONObject basePayload = new JSONObject();
+            basePayload.put("input", inputArr);
+            basePayload.put("response_format", responseFormat);
+            basePayload.put("generation_config", genConfig);
+            basePayload.put("store", false);
 
-            Request request = new Request.Builder()
-                    .url(INTERACTIONS_URL)
-                    .addHeader("x-goog-api-key", trimmedKey)
-                    .post(RequestBody.create(payload.toString(), JSON_MEDIA))
-                    .build();
+            String lastErr = "No audio returned from Gemini TTS.";
+            long now = System.currentTimeMillis();
+            boolean anyAttempted = false;
+            boolean sawQuota = false;
 
-            try (Response response = client.newCall(request).execute()) {
-                String resBody = response.body() != null ? response.body().string() : "";
-                if (!response.isSuccessful()) {
-                    return makeErrorJson(mapErrorMessage(response.code(), resBody));
+            for (String ttsModel : TTS_MODELS) {
+                Long cooldown = ttsCooldownUntil.get(ttsModel);
+                if (cooldown != null && cooldown > now) {
+                    sawQuota = true;
+                    continue;
                 }
-                JSONObject json = new JSONObject(resBody);
-                JSONObject audio = json.optJSONObject("output_audio");
-                String audioBase64 = audio != null ? audio.optString("data", "") : "";
-                String mimeType = audio != null ? audio.optString("mime_type", "audio/wav") : "audio/wav";
-                if (audioBase64.isEmpty()) {
-                    return makeErrorJson("No audio returned from Gemini TTS.");
+                anyAttempted = true;
+                basePayload.put("model", ttsModel);
+                Request request = new Request.Builder()
+                        .url(INTERACTIONS_URL)
+                        .addHeader("x-goog-api-key", trimmedKey)
+                        .post(RequestBody.create(basePayload.toString(), JSON_MEDIA))
+                        .build();
+
+                try (Response response = ttsClient.newCall(request).execute()) {
+                    String resBody = response.body() != null ? response.body().string() : "";
+                    if (!response.isSuccessful()) {
+                        int code = response.code();
+                        String lower = resBody.toLowerCase(Locale.ROOT);
+                        lastErr = mapErrorMessage(code, resBody);
+                        if (code == 429 || lower.contains("rate limit") || lower.contains("resource_exhausted") || lower.contains("quota")) {
+                            sawQuota = true;
+                            long waitMs = (lower.contains("per day") || lower.contains("daily")) ? 10L * 60L * 1000L : 60L * 1000L;
+                            ttsCooldownUntil.put(ttsModel, System.currentTimeMillis() + waitMs);
+                            continue;
+                        }
+                        if (isRetryableStatus(code) || isRetryableBody(resBody)) {
+                            ttsCooldownUntil.put(ttsModel, System.currentTimeMillis() + 30L * 1000L);
+                            continue;
+                        }
+                        return makeErrorJson(lastErr);
+                    }
+                    JSONObject json = new JSONObject(resBody);
+                    JSONObject audio = json.optJSONObject("output_audio");
+                    String audioBase64 = audio != null ? audio.optString("data", "") : "";
+                    String mimeType = audio != null ? audio.optString("mime_type", "audio/wav") : "audio/wav";
+                    if (!audioBase64.isEmpty()) {
+                        ttsCooldownUntil.remove(ttsModel);
+                        JSONObject ok = new JSONObject();
+                        ok.put("ok", true);
+                        ok.put("audioBase64", audioBase64);
+                        ok.put("mimeType", mimeType.isEmpty() ? "audio/wav" : mimeType);
+                        ok.put("model", ttsModel);
+                        return ok.toString();
+                    }
+                    lastErr = "No audio returned from Gemini TTS.";
+                } catch (IOException ioEx) {
+                    lastErr = "Gemini TTS timed out.";
                 }
-                JSONObject ok = new JSONObject();
-                ok.put("ok", true);
-                ok.put("audioBase64", audioBase64);
-                ok.put("mimeType", mimeType.isEmpty() ? "audio/wav" : mimeType);
-                return ok.toString();
             }
-        } catch (IOException ioEx) {
-            return makeErrorJson("Network unavailable for Gemini TTS.");
+            if (!anyAttempted || sawQuota) {
+                JSONObject q = new JSONObject();
+                q.put("ok", false);
+                q.put("quotaExceeded", true);
+                q.put("error", "Gemini TTS quota limit reached. Using instant device voice fallback.");
+                return q.toString();
+            }
+            return makeErrorJson(lastErr);
         } catch (Exception ex) {
             return makeErrorJson("Could not synthesize speech.");
         }
@@ -316,7 +365,7 @@ public class GeminiClient {
         JSONArray memories = body.optJSONArray("memories");
         if (memories != null && memories.length() > 0) {
             StringBuilder memSb = new StringBuilder();
-            int count = Math.min(memories.length(), 20);
+            int count = Math.min(memories.length(), 60);
             for (int i = 0; i < count; i++) {
                 JSONObject m = memories.optJSONObject(i);
                 String t = m != null ? sanitize(m.optString("text", ""), 240) : "";
@@ -361,7 +410,12 @@ public class GeminiClient {
         sb.append("- Open live Camera / selfie modal: {\"type\":\"open_camera\",\"facing\":\"user|environment\"}\n");
         sb.append("- Take screenshot (browser screen capture): {\"type\":\"take_screenshot\"}\n");
         sb.append("- Toggle rear camera Flashlight/Torch: {\"type\":\"flashlight\",\"enabled\":true}\n");
-        sb.append("- Save a user-requested memory: {\"type\":\"save_memory\",\"text\":\"User likes tea in the morning\"}\n");
+        sb.append("- Save a user-requested or important personal fact to long-term memory: {\"type\":\"save_memory\",\"text\":\"User likes tea in the morning\"}\n");
+        sb.append("- Forget specific memory or all memories: {\"type\":\"forget_memory\",\"query\":\"tea\"} or {\"type\":\"forget_memory\",\"clearAll\":true}\n");
+        sb.append("- Launch an installed Android app or game: {\"type\":\"launch_app\",\"name\":\"YouTube\"}\n");
+        sb.append("- Install or update an app/game via Play Store: {\"type\":\"install_app\",\"name\":\"Telegram\"} or {\"type\":\"update_app\",\"name\":\"WhatsApp\"}\n");
+        sb.append("- Prompt Android uninstall dialog for an app/game: {\"type\":\"uninstall_app\",\"name\":\"AppName\"}\n");
+        sb.append("- Run Accessibility voice gesture inside open app/game: {\"type\":\"gesture_action\",\"gesture\":\"tap|swipe_up|swipe_down|swipe_left|swipe_right|back|home|click_text\",\"x\":0.5,\"y\":0.5,\"text\":\"Skip\"}\n");
         sb.append("- Open a public website or search URL (https/http only): {\"type\":\"open_url\",\"url\":\"https://www.youtube.com/results?search_query=...\",\"label\":\"Open YouTube\"}\n");
         sb.append("- Prepare phone call dialer link: {\"type\":\"call_link\",\"phone\":\"+919876543210\",\"label\":\"Call +919876543210\"}\n");
         sb.append("- Prepare WhatsApp chat compose link: {\"type\":\"whatsapp_link\",\"phone\":\"919876543210\",\"text\":\"Hello!\",\"label\":\"Open WhatsApp Chat\"}\n");

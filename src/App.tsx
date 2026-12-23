@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, ExternalLink, X } from 'lucide-react';
+import { Bell, ExternalLink, ShieldAlert, X } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileSetupScreen } from './components/ProfileSetupScreen';
 import { MainAssistantScreen } from './components/MainAssistantScreen';
@@ -34,8 +34,10 @@ import { readDeviceHealth } from './utils/deviceHealth';
 import {
   cleanTextForSpeech,
   detectTextLanguage,
+  extractLeadingSentence,
   pickPreferredFemaleVoice,
   playSoftChime,
+  splitTextForFastTts,
 } from './utils/audioChime';
 import { compareVoiceToOwner, extractVoiceFeatures } from './utils/ownerVoice';
 import {
@@ -56,11 +58,25 @@ import {
   searchAndFetchWeather,
 } from './utils/weather';
 import {
+  autoExtractMemoryFromMessage,
+  findMatchingMemoryIds,
+  runOfflineBrain,
+} from './utils/offlineBrain';
+import {
   callNativeChat,
   callNativeTts,
   hasNativeApiKey,
+  isNativeAccessibilityEnabled,
   isNativeAndroid,
+  launchNativeApp,
+  openNativeAccessibilitySettings,
+  openPlayStoreApp,
+  performNativeGesture,
+  playNativeAudio,
   setNativeTorch,
+  speakNativeTts,
+  stopNativeAudio,
+  uninstallNativeApp,
 } from './utils/nativeBridge';
 import type {
   ActionLink,
@@ -157,6 +173,12 @@ interface ToastState {
   linkLabel?: string;
 }
 
+interface PendingPermissionState {
+  title: string;
+  body: string;
+  action: NehaAction;
+}
+
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(() => loadProfile());
   const [screen, setScreen] = useState<AppScreen>(() => {
@@ -195,6 +217,7 @@ export default function App() {
   const [interimTranscript, setInterimTranscript] = useState('');
   const [audioLevel, setAudioLevel] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [pendingPermission, setPendingPermission] = useState<PendingPermissionState | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
   const [torchOn, setTorchOn] = useState(false);
@@ -325,6 +348,10 @@ export default function App() {
 
   useEffect(() => {
     window.__nehaNativeBackPressed = () => {
+      if (pendingPermission) {
+        setPendingPermission(null);
+        return true;
+      }
       if (cameraOpen) {
         setCameraOpen(false);
         return true;
@@ -338,7 +365,7 @@ export default function App() {
     return () => {
       delete window.__nehaNativeBackPressed;
     };
-  }, [cameraOpen, screen]);
+  }, [cameraOpen, pendingPermission, screen]);
 
   useEffect(() => {
     weatherRef.current = weather;
@@ -429,19 +456,27 @@ export default function App() {
               title: r.kind === 'alarm' ? 'Alarm' : 'Reminder',
               body: r.title,
             });
-            if (voiceSettingsRef.current.autoSpeak && 'speechSynthesis' in window) {
-              const utt = new SpeechSynthesisUtterance(
-                `${r.kind === 'alarm' ? 'Alarm' : 'Reminder'}: ${r.title}`
-              );
-              const voice = pickPreferredFemaleVoice(
-                voicesRef.current,
-                voiceSettingsRef.current.voiceURI,
-                voiceSettingsRef.current.language
-              );
-              if (voice) utt.voice = voice;
-              utt.rate = voiceSettingsRef.current.speechRate;
-              utt.pitch = voiceSettingsRef.current.speechPitch;
-              window.speechSynthesis.speak(utt);
+            if (voiceSettingsRef.current.autoSpeak) {
+              const alarmText = `${r.kind === 'alarm' ? 'Alarm' : 'Reminder'}: ${r.title}`;
+              if (isNativeAndroid()) {
+                void speakNativeTts(
+                  alarmText,
+                  voiceSettingsRef.current.language,
+                  voiceSettingsRef.current.speechRate,
+                  voiceSettingsRef.current.speechPitch
+                );
+              } else if ('speechSynthesis' in window) {
+                const utt = new SpeechSynthesisUtterance(alarmText);
+                const voice = pickPreferredFemaleVoice(
+                  voicesRef.current,
+                  voiceSettingsRef.current.voiceURI,
+                  voiceSettingsRef.current.language
+                );
+                if (voice) utt.voice = voice;
+                utt.rate = voiceSettingsRef.current.speechRate;
+                utt.pitch = voiceSettingsRef.current.speechPitch;
+                window.speechSynthesis.speak(utt);
+              }
             }
             return { ...r, triggered: true };
           }
@@ -573,6 +608,9 @@ export default function App() {
         // ignore
       }
       activeAudioRef.current = null;
+    }
+    if (isNativeAndroid()) {
+      stopNativeAudio();
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -715,7 +753,7 @@ export default function App() {
     }
   }, [showToast]);
 
-  const handleAction = useCallback(
+  const executeAction = useCallback(
     (action: NehaAction): ActionLink | undefined => {
       switch (action.type) {
         case 'add_reminder': {
@@ -807,11 +845,122 @@ export default function App() {
         case 'save_memory': {
           const text = (action.text || '').trim().slice(0, 240);
           if (text) {
-            setMemories((prev) => [
-              { id: makeId('mem'), text, createdAt: new Date().toLocaleDateString() },
-              ...prev,
-            ]);
+            const lower = text.toLowerCase();
+            setMemories((prev) => {
+              const filtered = prev.filter((m) => m.text.toLowerCase() !== lower);
+              return [
+                { id: makeId('mem'), text, createdAt: new Date().toLocaleDateString() },
+                ...filtered,
+              ].slice(0, 250);
+            });
             showToast({ title: 'Memory saved', body: text });
+          }
+          return undefined;
+        }
+        case 'forget_memory': {
+          if (action.clearAll) {
+            setMemories([]);
+            showToast({ title: 'Memory cleared', body: 'All long-term memories removed.' });
+            return undefined;
+          }
+          const query = (action.query || action.text || '').trim();
+          if (query) {
+            const matchedIds = findMatchingMemoryIds(memoriesRef.current, query);
+            if (matchedIds.length > 0) {
+              const drop = new Set(matchedIds);
+              setMemories((prev) => prev.filter((m) => !drop.has(m.id)));
+              showToast({
+                title: 'Memory forgotten',
+                body: `Removed ${matchedIds.length} matching ${matchedIds.length === 1 ? 'memory' : 'memories'}.`,
+              });
+            } else {
+              showToast({ title: 'Memory check', body: `No saved memory matched "${query}".` });
+            }
+          }
+          return undefined;
+        }
+        case 'launch_app': {
+          const name = (action.name || action.label || '').trim();
+          if (name && isNativeAndroid()) {
+            const ok = launchNativeApp(name);
+            if (!ok) {
+              showToast({
+                title: 'App not found',
+                body: `Could not find "${name}" installed on this phone.`,
+              });
+            }
+          } else if (name) {
+            showToast({
+              title: 'Android APK required',
+              body: `Launching "${name}" directly requires the installed NEHA Android APK.`,
+            });
+          }
+          return undefined;
+        }
+        case 'install_app':
+        case 'update_app': {
+          const name = (action.name || action.label || '').trim();
+          const mode = action.type === 'update_app' ? 'update' : 'install';
+          if (!name) return undefined;
+          const storeUrl = `https://play.google.com/store/search?q=${encodeURIComponent(name)}&c=apps`;
+          if (isNativeAndroid()) {
+            const ok = openPlayStoreApp(name, mode);
+            if (!ok) {
+              return { label: `Play Store: ${name}`, url: storeUrl, kind: 'web' };
+            }
+            return undefined;
+          }
+          return { label: `${mode === 'update' ? 'Update' : 'Install'} ${name}`, url: storeUrl, kind: 'web' };
+        }
+        case 'uninstall_app': {
+          const name = (action.name || action.label || '').trim();
+          if (!name) return undefined;
+          if (isNativeAndroid()) {
+            const ok = uninstallNativeApp(name);
+            if (!ok) {
+              showToast({
+                title: 'App not found',
+                body: `Could not find "${name}" installed to uninstall.`,
+              });
+            }
+          } else {
+            showToast({
+              title: 'Android APK required',
+              body: `Uninstalling "${name}" works inside the installed NEHA Android APK.`,
+            });
+          }
+          return undefined;
+        }
+        case 'gesture_action': {
+          if (!isNativeAndroid()) {
+            showToast({
+              title: 'Android APK required',
+              body: 'Screen gestures require the installed NEHA Android APK with Accessibility enabled.',
+            });
+            return undefined;
+          }
+          if (!isNativeAccessibilityEnabled()) {
+            showToast({
+              title: 'Enable Accessibility',
+              body: 'Turn on NEHA Accessibility Service to let me tap, swipe, or scroll apps.',
+            });
+            openNativeAccessibilitySettings();
+            return undefined;
+          }
+          const g = action.gesture || 'swipe_up';
+          const ok = performNativeGesture(
+            g,
+            typeof action.x === 'number' ? action.x : 0.5,
+            typeof action.y === 'number' ? action.y : 0.5,
+            action.text || ''
+          );
+          if (!ok) {
+            showToast({
+              title: 'Action unavailable',
+              body: action.text
+                ? `Could not find "${action.text}" on screen right now.`
+                : 'Gesture could not be performed.',
+            });
           }
           return undefined;
         }
@@ -900,16 +1049,158 @@ export default function App() {
     [showToast, takeScreenshot, toggleFlashlight]
   );
 
+  const handleAction = useCallback(
+    (action: NehaAction, skipPermission = false): ActionLink | undefined => {
+      if (!skipPermission) {
+        let prompt: { title: string; body: string } | null = null;
+        if (action.type === 'uninstall_app') {
+          const target = (action.name || action.label || 'this app').trim();
+          prompt = {
+            title: 'Permission required: Uninstall app',
+            body: `Allow NEHA to open Android's uninstall confirmation for "${target}"?`,
+          };
+        } else if (action.type === 'install_app') {
+          const target = (action.name || action.label || 'this app').trim();
+          prompt = {
+            title: 'Permission required: Install app',
+            body: `Allow NEHA to open Google Play Store to install "${target}"?`,
+          };
+        } else if (action.type === 'update_app') {
+          const target = (action.name || action.label || 'this app').trim();
+          prompt = {
+            title: 'Permission required: Update app',
+            body: `Allow NEHA to open Google Play Store to update "${target}"?`,
+          };
+        } else if (action.type === 'gesture_action') {
+          const detail = action.text ? `tap "${action.text}"` : (action.gesture || 'gesture').replace('_', ' ');
+          prompt = {
+            title: 'Permission required: Screen action',
+            body: `Allow NEHA to perform "${detail}" using Accessibility Service?`,
+          };
+        } else if (action.type === 'forget_memory' && action.clearAll) {
+          prompt = {
+            title: 'Permission required: Clear all memories',
+            body: 'Allow NEHA to erase everything stored in long-term memory?',
+          };
+        } else if (action.type === 'call_link') {
+          prompt = {
+            title: 'Permission required: Prepare call',
+            body: `Allow NEHA to prepare a phone call link for ${action.phone || 'this number'}?`,
+          };
+        } else if (action.type === 'whatsapp_link') {
+          prompt = {
+            title: 'Permission required: Open WhatsApp link',
+            body: `Allow NEHA to prepare a WhatsApp chat link${action.phone ? ` for ${action.phone}` : ''}?`,
+          };
+        }
+        if (prompt) {
+          setPendingPermission({ title: prompt.title, body: prompt.body, action });
+          return undefined;
+        }
+      }
+      return executeAction(action);
+    },
+    [executeAction]
+  );
+
   // Forward ref to allow TTS onend -> restart listening without circular deps
   const startListeningRef = useRef<() => void>(() => {});
+  const ttsCooldownUntilRef = useRef<number>(0);
+
+  const fetchTtsClip = useCallback(
+    async (
+      text: string,
+      language: string,
+      tone: NehaTone
+    ): Promise<{ audioBase64: string; mimeType: string } | null> => {
+      if (!navigator.onLine || !text.trim()) return null;
+      if (Date.now() < ttsCooldownUntilRef.current) return null;
+
+      if (isNativeAndroid()) {
+        const nativeTts = await callNativeTts({
+          text: text.slice(0, 1500),
+          language,
+          tone,
+        });
+        if (nativeTts.quotaExceeded) {
+          ttsCooldownUntilRef.current = Date.now() + 2 * 60 * 1000;
+          return null;
+        }
+        if (nativeTts.ok && nativeTts.audioBase64) {
+          ttsCooldownUntilRef.current = 0;
+          return {
+            audioBase64: nativeTts.audioBase64,
+            mimeType: nativeTts.mimeType || 'audio/wav',
+          };
+        }
+        return null;
+      }
+
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 6500);
+      try {
+        const ttsRes = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            text: text.slice(0, 1500),
+            language,
+            tone,
+          }),
+        });
+        if (ttsRes.status === 429) {
+          const data = (await ttsRes.json().catch(() => ({}))) as { retryAfterMs?: number };
+          const waitMs =
+            typeof data.retryAfterMs === 'number' && data.retryAfterMs > 0
+              ? Math.min(data.retryAfterMs, 5 * 60 * 1000)
+              : 2 * 60 * 1000;
+          ttsCooldownUntilRef.current = Date.now() + waitMs;
+          return null;
+        }
+        if (!ttsRes.ok) return null;
+        const payload = (await ttsRes.json()) as { audioBase64?: string; mimeType?: string };
+        if (!payload.audioBase64) return null;
+        ttsCooldownUntilRef.current = 0;
+        return {
+          audioBase64: payload.audioBase64,
+          mimeType: payload.mimeType || 'audio/wav',
+        };
+      } catch {
+        return null;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    },
+    []
+  );
 
   const speakResponse = useCallback(
-    async (rawText: string, explicitTone?: NehaTone | null, userPrompt?: string) => {
+    async (
+      rawText: string,
+      explicitTone?: NehaTone | null,
+      userPrompt?: string,
+      options?: {
+        onReadyToReveal?: () => void;
+        prefetchedFirstChunk?: {
+          text: string;
+          promise: Promise<{ audioBase64: string; mimeType: string } | null>;
+        };
+      }
+    ) => {
       const cleaned = cleanTextForSpeech(rawText);
       const shouldSpeak = voiceSettingsRef.current.autoSpeak && cleaned.length > 0;
       const myToken = sessionTokenRef.current;
 
+      let revealed = false;
+      const revealOnce = () => {
+        if (revealed) return;
+        revealed = true;
+        options?.onReadyToReveal?.();
+      };
+
       const finishCycle = () => {
+        revealOnce();
         isBusyProcessingRef.current = false;
         if (
           isActiveRef.current &&
@@ -940,72 +1231,144 @@ export default function App() {
 
       const detectedLang = detectTextLanguage(cleaned, voiceSettingsRef.current.language);
       const tone: NehaTone = explicitTone || detectEmotionTone(cleaned, userPrompt);
-      setOrbState('speaking');
-      setStatusText('Speaking…');
-
-      // 1. Primary: real Gemini 3.8 Kore female voice modulated automatically by emotion tone
-      try {
-        let payload: { audioBase64?: string; mimeType?: string } | null = null;
-        if (isNativeAndroid()) {
-          const nativeTts = await callNativeTts({
-            text: cleaned.slice(0, 1500),
-            language: detectedLang,
-            tone,
-          });
-          if (nativeTts.ok && nativeTts.audioBase64) {
-            payload = { audioBase64: nativeTts.audioBase64, mimeType: nativeTts.mimeType };
-          }
-        } else {
-          const ttsRes = await fetch('/api/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: cleaned.slice(0, 1500),
-              language: detectedLang,
-              tone,
-            }),
-          });
-          if (ttsRes.ok) {
-            payload = (await ttsRes.json()) as { audioBase64?: string; mimeType?: string };
-          }
-        }
-
+      const markSpeakingNow = () => {
         if (myToken !== sessionTokenRef.current) return;
+        revealOnce();
+        setOrbState('speaking');
+        setStatusText('Speaking…');
+      };
 
-        if (payload?.audioBase64) {
-          if (activeAudioRef.current) {
-            try {
-              activeAudioRef.current.pause();
-            } catch {
-              // ignore
-            }
-          }
-          const audio = new Audio(
-            `data:${payload.mimeType || 'audio/wav'};base64,${payload.audioBase64}`
-          );
-          audio.playbackRate = Math.max(0.8, Math.min(1.25, voiceSettingsRef.current.speechRate));
-          activeAudioRef.current = audio;
-
-          await new Promise<void>((resolve) => {
-            audio.onended = () => resolve();
-            audio.onerror = () => resolve();
-            audio.play().catch(() => resolve());
-          });
-
-          if (activeAudioRef.current === audio) {
-            activeAudioRef.current = null;
-          }
-          if (myToken !== sessionTokenRef.current) return;
-          finishCycle();
-          return;
-        }
-      } catch {
-        // Gracefully fall back to language-matched browser female TTS
+      // Keep UI in "Thinking…" until the very first audio frame actually starts playing
+      // so text and voice appear together instead of text sitting silently for seconds.
+      if (!options?.onReadyToReveal) {
+        setOrbState('speaking');
+        setStatusText('Speaking…');
       }
 
-      if (myToken !== sessionTokenRef.current) return;
+      // 1. Primary (online & not in quota cooldown): real Gemini 3.8 Kore female voice modulated by emotion tone
+      if (navigator.onLine && Date.now() >= ttsCooldownUntilRef.current) {
+        try {
+          let chunks = splitTextForFastTts(cleaned);
+          const prefetched = options?.prefetchedFirstChunk;
+          let firstChunkPromise: Promise<{ audioBase64: string; mimeType: string } | null>;
 
-      // 2. Fallback: browser SpeechSynthesis matched to the exact detected language
+          if (prefetched && cleaned.startsWith(prefetched.text)) {
+            const remainder = cleaned.slice(prefetched.text.length).trim().slice(0, 1350);
+            chunks = remainder ? [prefetched.text, remainder] : [prefetched.text];
+            firstChunkPromise = prefetched.promise;
+          } else {
+            firstChunkPromise = fetchTtsClip(chunks[0] || cleaned, detectedLang, tone);
+          }
+
+          const firstClip = await firstChunkPromise;
+          if (myToken !== sessionTokenRef.current) {
+            revealOnce();
+            return;
+          }
+
+          if (firstClip?.audioBase64) {
+            // Prefetch chunk 2 immediately in parallel while chunk 1 plays (zero gap between sentences)
+            const secondChunkPromise =
+              chunks.length > 1
+                ? fetchTtsClip(chunks[1], detectedLang, tone).catch(() => null)
+                : null;
+
+            const playClip = async (clip: { audioBase64: string; mimeType: string }, isFirst: boolean) => {
+              const playbackSpeed = Math.max(0.8, Math.min(1.25, voiceSettingsRef.current.speechRate));
+              if (isNativeAndroid()) {
+                return await playNativeAudio(
+                  clip.audioBase64,
+                  clip.mimeType || 'audio/wav',
+                  playbackSpeed,
+                  isFirst ? markSpeakingNow : undefined
+                );
+              }
+
+              if (activeAudioRef.current) {
+                try {
+                  activeAudioRef.current.pause();
+                } catch {
+                  // ignore
+                }
+              }
+              const audio = new Audio(
+                `data:${clip.mimeType || 'audio/wav'};base64,${clip.audioBase64}`
+              );
+              audio.playbackRate = playbackSpeed;
+              activeAudioRef.current = audio;
+
+              const ok = await new Promise<boolean>((resolve) => {
+                let settled = false;
+                const done = (val: boolean) => {
+                  if (settled) return;
+                  settled = true;
+                  resolve(val);
+                };
+                if (isFirst) {
+                  audio.onplaying = () => markSpeakingNow();
+                }
+                audio.onended = () => done(true);
+                audio.onerror = () => done(false);
+                audio
+                  .play()
+                  .then(() => {
+                    if (isFirst) markSpeakingNow();
+                  })
+                  .catch(() => done(false));
+              });
+
+              if (activeAudioRef.current === audio) {
+                activeAudioRef.current = null;
+              }
+              return ok;
+            };
+
+            const firstPlayed = await playClip(firstClip, true);
+            if (myToken !== sessionTokenRef.current) {
+              revealOnce();
+              return;
+            }
+            if (firstPlayed) {
+              if (secondChunkPromise) {
+                const secondClip = await secondChunkPromise;
+                if (myToken !== sessionTokenRef.current) return;
+                if (secondClip?.audioBase64) {
+                  await playClip(secondClip, false);
+                }
+              }
+              if (myToken !== sessionTokenRef.current) return;
+              finishCycle();
+              return;
+            }
+          }
+        } catch {
+          // Gracefully fall back to native Android TTS or language-matched browser female TTS
+        }
+      }
+
+      if (myToken !== sessionTokenRef.current) {
+        revealOnce();
+        return;
+      }
+
+      const tuned = getToneFallbackPitchRate(
+        tone,
+        voiceSettingsRef.current.speechRate,
+        voiceSettingsRef.current.speechPitch
+      );
+
+      // 2a. Native Android APK fallback: real Android TextToSpeech (works reliably online & offline)
+      if (isNativeAndroid()) {
+        await speakNativeTts(cleaned, detectedLang, tuned.rate, tuned.pitch, markSpeakingNow);
+        if (myToken !== sessionTokenRef.current) {
+          revealOnce();
+          return;
+        }
+        finishCycle();
+        return;
+      }
+
+      // 2b. Browser fallback: SpeechSynthesis matched to the exact detected language
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         finishCycle();
         return;
@@ -1021,18 +1384,10 @@ export default function App() {
         );
         if (voice) utt.voice = voice;
         utt.lang = detectedLang;
-        const tuned = getToneFallbackPitchRate(
-          tone,
-          voiceSettingsRef.current.speechRate,
-          voiceSettingsRef.current.speechPitch
-        );
         utt.rate = tuned.rate;
         utt.pitch = tuned.pitch;
 
-        utt.onstart = () => {
-          setOrbState('speaking');
-          setStatusText('Speaking…');
-        };
+        utt.onstart = () => markSpeakingNow();
         utt.onend = () => finishCycle();
         utt.onerror = () => finishCycle();
 
@@ -1041,7 +1396,7 @@ export default function App() {
         finishCycle();
       }
     },
-    [stopMicMeter]
+    [fetchTtsClip, stopMicMeter]
   );
 
   const sendToNeha = useCallback(
@@ -1067,6 +1422,21 @@ export default function App() {
 
       const health = await readDeviceHealth();
 
+      // Auto-learn personal facts into long-term memory (works both online & offline)
+      if (!attachment) {
+        const autoFact = autoExtractMemoryFromMessage(cleanedPrompt);
+        if (autoFact) {
+          const lowerFact = autoFact.toLowerCase();
+          setMemories((prev) => {
+            if (prev.some((m) => m.text.toLowerCase() === lowerFact)) return prev;
+            return [
+              { id: makeId('mem'), text: autoFact, createdAt: new Date().toLocaleDateString() },
+              ...prev,
+            ].slice(0, 250);
+          });
+        }
+      }
+
       // Fast-path instant local execution for direct spoken/typed commands (no attachment)
       if (!attachment) {
         const localHit = matchLocalCommand(cleanedPrompt, {
@@ -1075,26 +1445,116 @@ export default function App() {
           voiceSettings: voiceSettingsRef.current,
           touchGuardActive: touchGuardActiveRef.current,
           weather: weatherRef.current,
+          isNative: isNativeAndroid(),
         });
 
         if (localHit) {
+          const syncSpeak = voiceSettingsRef.current.autoSpeak;
           if (localHit.action.type === 'clear_transcript') {
             handleAction(localHit.action);
-            appendMessage({ role: 'assistant', text: localHit.replyText });
-            speakResponse(localHit.replyText, null, cleanedPrompt);
+            if (syncSpeak) {
+              const id = appendMessage({ role: 'assistant', text: '', streaming: true });
+              void speakResponse(localHit.replyText, null, cleanedPrompt, {
+                onReadyToReveal: () => {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === id ? { ...m, text: localHit.replyText, streaming: false } : m
+                    )
+                  );
+                },
+              });
+            } else {
+              appendMessage({ role: 'assistant', text: localHit.replyText });
+              void speakResponse(localHit.replyText, null, cleanedPrompt);
+            }
             return;
           }
 
           appendMessage({ role: 'user', text: cleanedPrompt });
-          const derivedLink = handleAction(localHit.action) || localHit.actionLink;
-          appendMessage({
-            role: 'assistant',
-            text: localHit.replyText,
-            actionLink: derivedLink,
-          });
-          speakResponse(localHit.replyText, null, cleanedPrompt);
+          const requiresApproval =
+            localHit.action.type === 'uninstall_app' ||
+            localHit.action.type === 'install_app' ||
+            localHit.action.type === 'update_app' ||
+            localHit.action.type === 'gesture_action' ||
+            localHit.action.type === 'call_link' ||
+            localHit.action.type === 'whatsapp_link' ||
+            (localHit.action.type === 'forget_memory' && Boolean(localHit.action.clearAll));
+          const derivedLink = handleAction(localHit.action) || (requiresApproval ? undefined : localHit.actionLink);
+          if (syncSpeak) {
+            const id = appendMessage({ role: 'assistant', text: '', streaming: true });
+            void speakResponse(localHit.replyText, null, cleanedPrompt, {
+              onReadyToReveal: () => {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === id
+                      ? { ...m, text: localHit.replyText, streaming: false, actionLink: derivedLink }
+                      : m
+                  )
+                );
+              },
+            });
+          } else {
+            appendMessage({
+              role: 'assistant',
+              text: localHit.replyText,
+              actionLink: derivedLink,
+            });
+            void speakResponse(localHit.replyText, null, cleanedPrompt);
+          }
           return;
         }
+      }
+
+      // Seamless Offline Brain when device has no internet connection
+      if (!navigator.onLine) {
+        const syncSpeak = voiceSettingsRef.current.autoSpeak;
+        appendMessage({
+          role: 'user',
+          text: cleanedPrompt,
+          attachmentName: attachment?.name,
+        });
+        if (attachment) {
+          const msg =
+            'I am currently offline, so I cannot analyze uploaded images, videos, audio, or PDFs right now. Please try again when internet is back!';
+          if (syncSpeak) {
+            const id = appendMessage({ role: 'assistant', text: '', streaming: true });
+            void speakResponse(msg, 'normal', cleanedPrompt, {
+              onReadyToReveal: () => {
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === id ? { ...m, text: msg, streaming: false } : m))
+                );
+              },
+            });
+          } else {
+            appendMessage({ role: 'assistant', text: msg });
+            void speakResponse(msg, 'normal', cleanedPrompt);
+          }
+          return;
+        }
+        const offlineReply = runOfflineBrain(cleanedPrompt, {
+          profile: profileRef.current,
+          memories: memoriesRef.current,
+          health,
+          weather: weatherRef.current,
+          isNative: isNativeAndroid(),
+          online: false,
+        });
+        if (syncSpeak) {
+          const id = appendMessage({ role: 'assistant', text: '', streaming: true });
+          void speakResponse(offlineReply.replyText, offlineReply.tone, cleanedPrompt, {
+            onReadyToReveal: () => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === id ? { ...m, text: offlineReply.replyText, streaming: false } : m
+                )
+              );
+            },
+          });
+        } else {
+          appendMessage({ role: 'assistant', text: offlineReply.replyText });
+          void speakResponse(offlineReply.replyText, offlineReply.tone, cleanedPrompt);
+        }
+        return;
       }
 
       appendMessage({
@@ -1164,6 +1624,14 @@ export default function App() {
           : undefined,
       };
 
+      const syncSpeak = voiceSettingsRef.current.autoSpeak;
+      let prefetchedFirstChunk:
+        | {
+            text: string;
+            promise: Promise<{ audioBase64: string; mimeType: string } | null>;
+          }
+        | undefined;
+
       try {
         let accumulated = '';
         if (isNativeAndroid()) {
@@ -1226,11 +1694,33 @@ export default function App() {
                   if (currentEvent === 'delta' && payload.text) {
                     accumulated += payload.text;
                     const visible = stripNehaControlTags(accumulated);
-                    setMessages((prev) =>
-                      prev.map((m) =>
-                        m.id === assistantId ? { ...m, text: visible, streaming: true } : m
-                      )
-                    );
+                    if (!syncSpeak) {
+                      setMessages((prev) =>
+                        prev.map((m) =>
+                          m.id === assistantId ? { ...m, text: visible, streaming: true } : m
+                        )
+                      );
+                    } else if (
+                      !prefetchedFirstChunk &&
+                      navigator.onLine &&
+                      Date.now() >= ttsCooldownUntilRef.current
+                    ) {
+                      // Start synthesizing sentence 1 while Gemini is still streaming the rest
+                      const firstSentence = extractLeadingSentence(visible);
+                      if (firstSentence) {
+                        const earlyLang = detectTextLanguage(
+                          firstSentence,
+                          voiceSettingsRef.current.language
+                        );
+                        const earlyTone = detectEmotionTone(firstSentence, cleanedPrompt);
+                        prefetchedFirstChunk = {
+                          text: firstSentence,
+                          promise: fetchTtsClip(firstSentence, earlyLang, earlyTone).catch(
+                            () => null
+                          ),
+                        };
+                      }
+                    }
                   } else if (currentEvent === 'done' && payload.fullText) {
                     accumulated = payload.fullText;
                   } else if (currentEvent === 'error') {
@@ -1253,19 +1743,61 @@ export default function App() {
           if (produced) inlineLink = produced;
         }
 
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? { ...m, text: cleanText, streaming: false, actionLink: inlineLink }
-              : m
-          )
-        );
+        const revealReply = () => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, text: cleanText, streaming: false, actionLink: inlineLink }
+                : m
+            )
+          );
+        };
 
-        speakResponse(cleanText, tone, cleanedPrompt);
+        if (syncSpeak) {
+          void speakResponse(cleanText, tone, cleanedPrompt, {
+            onReadyToReveal: revealReply,
+            prefetchedFirstChunk,
+          });
+        } else {
+          revealReply();
+          void speakResponse(cleanText, tone, cleanedPrompt);
+        }
       } catch (err) {
         if (controller.signal.aborted) return;
         const message =
           err instanceof Error ? err.message : 'Network error while reaching Gemini.';
+        const isNetworkError =
+          !navigator.onLine || /network|fetch|offline|unreachable|timeout/i.test(message);
+
+        if (isNetworkError && !attachment) {
+          const offlineReply = runOfflineBrain(cleanedPrompt, {
+            profile: profileRef.current,
+            memories: memoriesRef.current,
+            health,
+            weather: weatherRef.current,
+            isNative: isNativeAndroid(),
+            online: false,
+          });
+          const revealOffline = () => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, role: 'assistant', text: offlineReply.replyText, streaming: false }
+                  : m
+              )
+            );
+          };
+          if (syncSpeak) {
+            void speakResponse(offlineReply.replyText, offlineReply.tone, cleanedPrompt, {
+              onReadyToReveal: revealOffline,
+            });
+          } else {
+            revealOffline();
+            void speakResponse(offlineReply.replyText, offlineReply.tone, cleanedPrompt);
+          }
+          return;
+        }
+
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -1284,7 +1816,7 @@ export default function App() {
         abortControllerRef.current = null;
       }
     },
-    [appendMessage, handleAction, speakResponse, stopMicMeter]
+    [appendMessage, fetchTtsClip, handleAction, speakResponse, stopMicMeter]
   );
 
   const startListening = useCallback(() => {
@@ -1726,6 +2258,71 @@ export default function App() {
         onClose={() => setCameraOpen(false)}
         onAnalyzePhoto={handleAnalyzeAttachment}
       />
+
+      {pendingPermission ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="neha-perm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040511]/75 p-4 backdrop-blur-sm"
+        >
+          <div className="neha-3d-card w-full max-w-sm rounded-3xl p-5 text-slate-100">
+            <div className="flex items-start gap-3">
+              <div className="neha-3d-inset flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-cyan-300">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="neha-perm-title" className="text-sm font-bold text-slate-50">
+                  {pendingPermission.title}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                  {pendingPermission.body}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const label = pendingPermission.title;
+                  setPendingPermission(null);
+                  appendMessage({
+                    role: 'system',
+                    text: `Cancelled (${label}). You did not allow this action.`,
+                  });
+                }}
+                className="neha-3d-btn min-h-[40px] rounded-xl px-4 text-xs font-semibold text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const approved = pendingPermission.action;
+                  setPendingPermission(null);
+                  const link = executeAction(approved);
+                  if (link) {
+                    showToast({
+                      title: 'Approved',
+                      body: `Tap below to open ${link.label}.`,
+                      linkUrl: link.url,
+                      linkLabel: link.label,
+                    });
+                    appendMessage({
+                      role: 'assistant',
+                      text: `Permission granted! Tap below to continue.`,
+                      actionLink: link,
+                    });
+                  }
+                }}
+                className="neha-3d-btn-cyan min-h-[40px] rounded-xl px-5 text-xs font-bold"
+              >
+                Allow
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {toast ? (
         <div

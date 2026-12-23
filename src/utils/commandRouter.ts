@@ -14,6 +14,7 @@ export interface CommandRouterContext {
   voiceSettings: VoiceSettings;
   touchGuardActive: boolean;
   weather?: WeatherSnapshot | null;
+  isNative?: boolean;
 }
 
 export interface LocalCommandResult {
@@ -542,7 +543,70 @@ export function matchLocalCommand(
     };
   }
 
-  // 11. Save memory
+  // 11. Long-term Memory: Forget all / Forget specific / Recall / Save
+  if (
+    /\b(forget\s+(everything|all(\s+memories)?)|clear\s+all\s+memories|sab\s+(kuch\s+)?bhul\s*jao|sab\s+(kuch\s+)?bhool\s*jao|saari\s+memories?\s+hatao|delete\s+all\s+memories)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      action: { type: 'forget_memory', clearAll: true },
+      replyText: localized(lang, {
+        en: 'Okay, I cleared everything from my long-term memory. We are starting fresh.',
+        hinglish: 'Theek hai, maine apni long-term memory se sab kuch bhula diya hai. Ab nayi shuruaat karte hain.',
+        hi: 'ठीक है, मैंने अपनी मेमोरी से सब कुछ भुला दिया है।',
+      }),
+    };
+  }
+
+  const forgetMatch = input.match(
+    /(?:forget\s+(?:about\s+|that\s+)?|delete\s+memory\s+(?:about\s+)?|remove\s+memory\s+(?:about\s+)?)(.+)/i
+  );
+  const forgetHiMatch = input.match(/(.+?)\s+(?:bhul\s*jao|bhool\s*jao|bhula\s*do|yaad\s+mat\s+rakhna)/i);
+  const forgetQuery = (forgetMatch?.[1] || forgetHiMatch?.[1] || '')
+    .replace(/\b(please|neha|yeh|ye|woh|wo|baat|wali|wala|memory|ki|ko)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if ((forgetMatch || forgetHiMatch) && forgetQuery.length >= 2) {
+    return {
+      action: { type: 'forget_memory', query: forgetQuery },
+      replyText: localized(lang, {
+        en: `Okay, I will forget anything related to "${forgetQuery}".`,
+        hinglish: `Theek hai, "${forgetQuery}" se judi baat main bhul rahi hoon.`,
+        hi: `ठीक है, "${forgetQuery}" से जुड़ी बात मैं भुला रही हूँ।`,
+      }),
+    };
+  }
+
+  if (
+    /\b(what\s+do\s+you\s+remember|list\s+memories|show\s+my\s+memories|kya\s+yaad\s+hai|mere\s+baare\s+me(?:in)?\s+kya\s+janti|meri\s+memor(y|ies)\s+batao)\b/i.test(
+      lower
+    )
+  ) {
+    if (ctx.memories.length === 0) {
+      return {
+        action: { type: 'device_report' },
+        replyText: localized(lang, {
+          en: 'My memory is empty right now. Tell me anything about yourself and I will remember it long-term!',
+          hinglish: 'Abhi meri memory khali hai. Mujhe apne baare me kuch bhi batayiye, main hamesha yaad rakhungi!',
+          hi: 'अभी मेरी मेमोरी खाली है। अपने बारे में कुछ बताइए, मैं याद रखूँगी!',
+        }),
+      };
+    }
+    const summary = ctx.memories
+      .slice(0, 8)
+      .map((m, idx) => `${idx + 1}. ${m.text}`)
+      .join(' | ');
+    return {
+      action: { type: 'device_report' },
+      replyText: localized(lang, {
+        en: `I remember ${ctx.memories.length} things about you. Latest: ${summary}`,
+        hinglish: `Mujhe aapki ${ctx.memories.length} baatein yaad hain: ${summary}`,
+        hi: `मुझे आपकी ${ctx.memories.length} बातें याद हैं: ${summary}`,
+      }),
+    };
+  }
+
   const rememberMatch = input.match(
     /(?:remember\s+(?:that\s+)?|yaad\s+rakhna\s+(?:ki\s+)?|save\s+memory\s+)(.+)/i
   );
@@ -552,9 +616,162 @@ export function matchLocalCommand(
       return {
         action: { type: 'save_memory', text: memText },
         replyText: localized(lang, {
-          en: `Okay, I saved that in my memory: "${memText}".`,
-          hinglish: `Theek hai, maine yaad rakh liya: "${memText}".`,
+          en: `Okay, I saved that in my long-term memory: "${memText}".`,
+          hinglish: `Theek hai, maine hamesha ke liye yaad rakh liya: "${memText}".`,
           hi: `ठीक है, मैंने याद रख लिया: "${memText}"।`,
+        }),
+      };
+    }
+  }
+
+  // 11b. App/Game Install, Update, Uninstall (Native Android APK uses Play Store & System Uninstall)
+  const uninstallMatch =
+    input.match(/^(?:uninstall|remove\s+app|delete\s+app)\s+(.+)/i) ||
+    input.match(/(.+?)\s+(?:ko\s+)?uninstall\s*(?:karo|kar\s*do)?$/i);
+  if (uninstallMatch) {
+    const appName = uninstallMatch[1].replace(/\b(app|game|please|neha|karo|kar\s*do|ko)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (appName.length >= 2) {
+      return {
+        action: { type: 'uninstall_app', name: appName },
+        replyText: ctx.isNative
+          ? localized(lang, {
+              en: `Opening Android uninstall prompt for ${appName}.`,
+              hinglish: `${appName} uninstall karne ke liye Android confirmation khol rahi hoon.`,
+              hi: `${appName} अनइंस्टॉल करने के लिए एंड्रॉइड कन्फर्मेशन खोल रही हूँ।`,
+            })
+          : localized(lang, {
+              en: `Uninstalling apps works only inside the installed NEHA Android APK.`,
+              hinglish: `Apps uninstall karne ka option sirf installed NEHA Android APK me kaam karta hai.`,
+              hi: `ऐप्स अनइंस्टॉल करने का विकल्प केवल NEHA Android APK में काम करता है।`,
+            }),
+      };
+    }
+  }
+
+  const installMatch =
+    input.match(/^(?:install|download\s+app|download\s+game)\s+(.+)/i) ||
+    input.match(/(.+?)\s+(?:ko\s+)?install\s*(?:karo|kar\s*do)?$/i);
+  if (installMatch && !/\b(apk|source)\b/i.test(lower)) {
+    const appName = installMatch[1].replace(/\b(app|game|please|neha|karo|kar\s*do|ko|from\s+play\s*store)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (appName.length >= 2) {
+      const storeUrl = `https://play.google.com/store/search?q=${encodeURIComponent(appName)}&c=apps`;
+      return {
+        action: { type: 'install_app', name: appName },
+        actionLink: !ctx.isNative ? { label: `Play Store: ${appName}`, url: storeUrl, kind: 'web' } : undefined,
+        replyText: ctx.isNative
+          ? localized(lang, {
+              en: `Opening Google Play Store so you can install ${appName}.`,
+              hinglish: `${appName} install karne ke liye Google Play Store khol rahi hoon.`,
+              hi: `${appName} इंस्टॉल करने के लिए Google Play Store खोल रही हूँ।`,
+            })
+          : localized(lang, {
+              en: `Here is ${appName} on Google Play Store. Tap below to open it.`,
+              hinglish: `${appName} ke liye Play Store link ready hai. Neeche tap karke install kar lijiye.`,
+              hi: `${appName} के लिए Play Store लिंक तैयार है। नीचे टैप करके इंस्टॉल कीजिए।`,
+            }),
+      };
+    }
+  }
+
+  const updateMatch =
+    input.match(/^(?:update)\s+(.+)/i) ||
+    input.match(/(.+?)\s+(?:ko\s+)?update\s*(?:karo|kar\s*do)?$/i);
+  if (updateMatch && !/\b(weather|mausam|profile|name|naam|neha\s*apk)\b/i.test(lower)) {
+    const appName = updateMatch[1].replace(/\b(app|game|please|neha|karo|kar\s*do|ko)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (appName.length >= 2) {
+      const storeUrl = `https://play.google.com/store/search?q=${encodeURIComponent(appName)}&c=apps`;
+      return {
+        action: { type: 'update_app', name: appName },
+        actionLink: !ctx.isNative ? { label: `Update ${appName}`, url: storeUrl, kind: 'web' } : undefined,
+        replyText: ctx.isNative
+          ? localized(lang, {
+              en: `Opening Google Play Store so you can update ${appName}.`,
+              hinglish: `${appName} update karne ke liye Google Play Store khol rahi hoon.`,
+              hi: `${appName} अपडेट करने के लिए Google Play Store खोल रही हूँ।`,
+            })
+          : localized(lang, {
+              en: `Here is ${appName} on Google Play Store so you can update it.`,
+              hinglish: `${appName} update karne ke liye Play Store link neeche ready hai.`,
+              hi: `${appName} अपडेट करने के लिए Play Store लिंक नीचे तैयार है।`,
+            }),
+      };
+    }
+  }
+
+  // 11c. Honest response for autonomous third-party game playing requests
+  if (
+    /\b(play\s+(the\s+)?game\s+(for\s+me|yourself)|auto\s*play|game\s+khud\s+khel|mere\s+liye\s+game\s+khel|khud\s+khelo)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      action: { type: 'device_report' },
+      replyText: localized(lang, {
+        en: 'I can open any game on your phone and run voice-guided taps or swipes with Accessibility enabled, but full automatic AI gameplay in third-party games is not supported because it requires live game-vision control and can trigger anti-cheat bans.',
+        hinglish: 'Main aapke phone ka koi bhi game open kar sakti hoon aur Accessibility ON hone par aapke bolne par tap, swipe ya scroll kar sakti hoon. Lekin third-party games khud automatically khelna supported nahi hai (aur usse game account ban bhi ho sakta hai).',
+        hi: 'मैं आपके फोन का कोई भी गेम खोल सकती हूँ और Accessibility चालू होने पर आपके बोलने पर टैप या स्वाइप कर सकती हूँ, लेकिन थर्ड-पार्टी गेम खुद से पूरा खेलना समर्थित नहीं है।',
+      }),
+    };
+  }
+
+  // 11d. Accessibility Voice Gestures inside apps & games (Android APK)
+  if (/\b(scroll\s+down|swipe\s+up|neeche\s+scroll|upar\s+swipe)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'swipe_up' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Scrolling down.', hinglish: 'Neeche scroll kar rahi hoon.' })
+        : localized(lang, { en: 'Screen gestures work inside the installed NEHA Android APK with Accessibility enabled.', hinglish: 'Screen scroll/swipe sirf NEHA Android APK (Accessibility ON) me kaam karta hai.' }),
+    };
+  }
+  if (/\b(scroll\s+up|swipe\s+down|upar\s+scroll|neeche\s+swipe)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'swipe_down' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Scrolling up.', hinglish: 'Upar scroll kar rahi hoon.' })
+        : localized(lang, { en: 'Screen gestures work inside the installed NEHA Android APK with Accessibility enabled.', hinglish: 'Screen scroll/swipe sirf NEHA Android APK (Accessibility ON) me kaam karta hai.' }),
+    };
+  }
+  if (/\b(swipe\s+left|left\s+swipe|baaye\s+swipe)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'swipe_left' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Swiping left.', hinglish: 'Left swipe kar rahi hoon.' })
+        : localized(lang, { en: 'Swipe gestures require the installed NEHA Android APK.', hinglish: 'Swipe gesture sirf NEHA Android APK me kaam karta hai.' }),
+    };
+  }
+  if (/\b(swipe\s+right|right\s+swipe|daaye\s+swipe)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'swipe_right' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Swiping right.', hinglish: 'Right swipe kar rahi hoon.' })
+        : localized(lang, { en: 'Swipe gestures require the installed NEHA Android APK.', hinglish: 'Swipe gesture sirf NEHA Android APK me kaam karta hai.' }),
+    };
+  }
+  if (/\b(go\s+back|press\s+back|peeche\s+jao|back\s+karo)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'back' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Going back.', hinglish: 'Peeche ja rahi hoon.' })
+        : localized(lang, { en: 'Global Back works inside the installed NEHA Android APK.', hinglish: 'Back button control sirf NEHA Android APK me kaam karta hai.' }),
+    };
+  }
+  if (/\b(go\s+home|home\s+screen|home\s+jao)\b/i.test(lower)) {
+    return {
+      action: { type: 'gesture_action', gesture: 'home' },
+      replyText: ctx.isNative
+        ? localized(lang, { en: 'Going to Home screen.', hinglish: 'Home screen par ja rahi hoon.' })
+        : localized(lang, { en: 'Home button control works inside the installed NEHA Android APK.', hinglish: 'Home screen action sirf NEHA Android APK me kaam karta hai.' }),
+    };
+  }
+  const tapTextMatch = input.match(/^(?:tap|click|press)\s+(?:on\s+)?(.+)/i);
+  if (tapTextMatch && ctx.isNative) {
+    const target = tapTextMatch[1].trim();
+    if (target.length >= 2) {
+      return {
+        action: { type: 'gesture_action', gesture: 'click_text', text: target },
+        replyText: localized(lang, {
+          en: `Trying to tap "${target}" on screen.`,
+          hinglish: `Screen par "${target}" tap karne ki koshish kar rahi hoon.`,
         }),
       };
     }
@@ -753,6 +970,27 @@ export function matchLocalCommand(
             }),
           };
         }
+      }
+    }
+
+    // Native Android fallback: launch ANY installed app or game by spoken name
+    if (ctx.isNative) {
+      const appMatch =
+        input.match(/^(?:open|launch|start|play)\s+(.+)/i) ||
+        input.match(/(.+?)\s+(?:app|game)?\s*(?:kholo|khol|chalao|open\s+karo)$/i);
+      const rawApp = (appMatch?.[1] || '')
+        .replace(/\b(app|game|please|neha|ko|karo|open|kholo)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (rawApp.length >= 2 && rawApp.length <= 40) {
+        return {
+          action: { type: 'launch_app', name: rawApp },
+          replyText: localized(lang, {
+            en: `Opening ${rawApp} on your phone.`,
+            hinglish: `Aapke phone me ${rawApp} open kar rahi hoon.`,
+            hi: `आपके फोन में ${rawApp} खोल रही हूँ।`,
+          }),
+        };
       }
     }
   }

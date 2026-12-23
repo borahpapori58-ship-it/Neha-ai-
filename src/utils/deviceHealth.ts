@@ -13,9 +13,30 @@ interface ExtendedNavigator extends Navigator {
 
 export async function readDeviceHealth(): Promise<DeviceHealthSnapshot> {
   const nav = navigator as ExtendedNavigator;
-  const nativeSnap = isNativeAndroid() ? readNativeDeviceHealth() : null;
-  let batteryLevel = nativeSnap?.batteryLevel || 'Not exposed by browser';
-  let charging = nativeSnap?.charging || 'Unknown';
+  const isNative = isNativeAndroid();
+  const nativeSnap = isNative ? readNativeDeviceHealth() : null;
+  if (isNative && nativeSnap) {
+    return {
+      batteryLevel: nativeSnap.batteryLevel || 'Unavailable',
+      charging: nativeSnap.charging || 'Unknown',
+      online: navigator.onLine,
+      memoryGb: nativeSnap.memoryGb || 'Not exposed',
+      storageInfo: nativeSnap.storageInfo || 'Unavailable',
+      screen: `${window.innerWidth} × ${window.innerHeight} px`,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local',
+      platform: 'Android APK',
+      language: navigator.language || 'en-US',
+      micPermission: 'Managed by Android',
+      batteryShort: nativeSnap.batteryShort || 'Online',
+      batteryStateShort: nativeSnap.batteryStateShort || (navigator.onLine ? 'Connected' : 'Offline'),
+      storageShort: nativeSnap.storageShort || 'N/A',
+      ramShort: nativeSnap.ramShort || 'N/A',
+      isCharging: Boolean(nativeSnap.isCharging),
+    };
+  }
+
+  let batteryLevel = 'Not exposed by browser';
+  let charging = 'Unknown';
   let batteryShort = 'Online';
   let batteryStateShort = navigator.onLine ? 'Connected' : 'Offline';
   let isCharging = false;

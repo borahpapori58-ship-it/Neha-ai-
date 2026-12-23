@@ -144,7 +144,7 @@ function buildSystemInstruction(body: ChatRequestBody): string {
     ? body.memories
         .map((m) => sanitizeText(m?.text, 240))
         .filter(Boolean)
-        .slice(0, 20)
+        .slice(0, 60)
     : [];
   const ctx = body.deviceContext ?? {};
 
@@ -204,7 +204,12 @@ function buildSystemInstruction(body: ChatRequestBody): string {
     '- Open live Camera / selfie modal: {"type":"open_camera","facing":"user|environment"}',
     '- Take screenshot (browser screen capture): {"type":"take_screenshot"}',
     '- Toggle rear camera Flashlight/Torch: {"type":"flashlight","enabled":true}',
-    '- Save a user-requested memory: {"type":"save_memory","text":"User likes tea in the morning"}',
+    '- Save a user-requested or important personal fact to long-term memory (do this proactively whenever the user shares preferences, routines, names, birthdays, goals, or asks you to remember): {"type":"save_memory","text":"User likes tea in the morning"}',
+    '- Forget specific memory or clear all memories when user asks to forget: {"type":"forget_memory","query":"tea"} or {"type":"forget_memory","clearAll":true}',
+    '- Launch an installed Android app or game (native APK): {"type":"launch_app","name":"YouTube"}',
+    '- Open Play Store to install or update an app/game (native APK / link): {"type":"install_app","name":"Telegram"} or {"type":"update_app","name":"WhatsApp"}',
+    '- Prompt Android system uninstall for an app/game (native APK): {"type":"uninstall_app","name":"AppName"}',
+    '- Run Accessibility voice gesture inside open app/game (native APK): {"type":"gesture_action","gesture":"tap|swipe_up|swipe_down|swipe_left|swipe_right|back|home|click_text","x":0.5,"y":0.5,"text":"Skip"}',
     '- Open a public website or search URL (https/http only): {"type":"open_url","url":"https://www.youtube.com/results?search_query=...","label":"Open YouTube"}',
     '- Prepare phone call dialer link: {"type":"call_link","phone":"+919876543210","label":"Call +919876543210"}',
     '- Prepare WhatsApp chat compose link: {"type":"whatsapp_link","phone":"919876543210","text":"Hello!","label":"Open WhatsApp Chat"}',
@@ -213,7 +218,7 @@ function buildSystemInstruction(body: ChatRequestBody): string {
     '- Change speech speed (0.8 to 1.25): {"type":"set_speech_rate","rate":1.1}',
     '- Show intruder photos gallery: {"type":"show_intruder_photos"}',
     '- Open Settings panel section: {"type":"open_settings","tab":"general|voice|guard|alarms|device|studio|memory|profile|android"}',
-    'Never emit [[NEHA_ACTION:...]] for ordinary casual chat where no action was asked.',
+    'Note: Do not use abusive slurs or explicit profanity; keep bold/playful banter fun and safe. Never emit [[NEHA_ACTION:...]] for ordinary casual chat where no action or memory update is relevant.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -509,6 +514,25 @@ async function startServer() {
       'Same soft sweet natural female voice, now hushed, breathy, soothing, calm, and softly whispering in the exact language of the text.',
   };
 
+  const ttsCooldownUntil = new Map<string, number>();
+
+  const parseRetryDelayMs = (errText: string): number => {
+    const lower = errText.toLowerCase();
+    // Cap cooldown to 10 minutes so upgraded quota/billing resumes automatically soon
+    if (lower.includes('per day') || lower.includes('daily')) {
+      return 10 * 60 * 1000;
+    }
+    const match = lower.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/);
+    if (match && (match[1] || match[2] || match[3])) {
+      const hours = Number(match[1] || 0);
+      const mins = Number(match[2] || 0);
+      const secs = Number(match[3] || 0);
+      const totalMs = (hours * 3600 + mins * 60 + secs) * 1000;
+      if (totalMs > 0) return Math.min(totalMs, 10 * 60 * 1000);
+    }
+    return 60 * 1000;
+  };
+
   app.post('/api/tts', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { text?: string; language?: string; tone?: string };
     const text = sanitizeText(body.text, 1600);
@@ -521,9 +545,24 @@ async function startServer() {
       return;
     }
 
-    const client = getAudioAiClient();
-    if (!client) {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({ error: 'Gemini TTS is not configured on the server.' });
+      return;
+    }
+
+    const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+    const now = Date.now();
+    const activeModels = TTS_MODELS.filter((m) => (ttsCooldownUntil.get(m) ?? 0) <= now);
+    if (activeModels.length === 0) {
+      res.status(429).json({
+        quotaExceeded: true,
+        retryAfterMs: Math.max(
+          5000,
+          Math.min(...TTS_MODELS.map((m) => (ttsCooldownUntil.get(m) ?? now) - now))
+        ),
+        error: 'Gemini TTS quota limit reached. Using instant device voice fallback.',
+      });
       return;
     }
 
@@ -534,37 +573,113 @@ async function startServer() {
           : { voice: 'Kore' },
       ];
 
-      const interaction = await client.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
-        input: [
-          {
-            type: 'text',
-            text,
-            annotations: [
-              {
-                type: 'speech_metadata',
-                style,
-              },
-            ],
-          },
-        ],
-        response_format: { type: 'audio' },
-        generation_config: {
-          speech_config: speechConfig,
-        },
-        store: false,
-      });
+      let lastStatus = 502;
+      let lastErrMsg = 'No audio returned from Gemini TTS.';
+      let sawQuota = false;
 
-      const audio = interaction.output_audio;
-      if (!audio?.data) {
-        res.status(502).json({ error: 'No audio returned from Gemini TTS.' });
-        return;
+      for (const ttsModel of activeModels) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7500);
+          let upstream: globalThis.Response;
+          try {
+            upstream = await fetch(
+              'https://generativelanguage.googleapis.com/v1beta/interactions',
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': apiKey,
+                  'User-Agent': 'aistudio-build',
+                },
+                body: JSON.stringify({
+                  model: ttsModel,
+                  input: [
+                    {
+                      type: 'text',
+                      text,
+                      annotations: [
+                        {
+                          type: 'speech_metadata',
+                          style,
+                        },
+                      ],
+                    },
+                  ],
+                  response_format: { type: 'audio' },
+                  generation_config: {
+                    speech_config: speechConfig,
+                  },
+                  store: false,
+                }),
+                signal: controller.signal,
+              }
+            );
+          } finally {
+            clearTimeout(timer);
+          }
+
+          if (!upstream.ok) {
+            const errBody = await upstream.text().catch(() => '');
+            const lower = errBody.toLowerCase();
+            lastStatus = upstream.status;
+            const isQuota =
+              upstream.status === 429 ||
+              lower.includes('rate limit') ||
+              lower.includes('resource_exhausted') ||
+              lower.includes('quota');
+
+            if (isQuota) {
+              sawQuota = true;
+              ttsCooldownUntil.set(ttsModel, Date.now() + parseRetryDelayMs(errBody));
+              lastErrMsg = 'Gemini TTS quota limit reached. Using instant device voice fallback.';
+              continue;
+            }
+            if (
+              upstream.status === 503 ||
+              upstream.status === 404 ||
+              lower.includes('unavailable') ||
+              lower.includes('overloaded')
+            ) {
+              ttsCooldownUntil.set(ttsModel, Date.now() + 30 * 1000);
+              lastErrMsg = 'Gemini TTS temporarily unavailable.';
+              continue;
+            }
+            const mapped = mapGeminiError(new Error(errBody || `HTTP ${upstream.status}`));
+            res.status(mapped.status).json({ error: mapped.message });
+            return;
+          }
+
+          const json = (await upstream.json()) as {
+            output_audio?: { data?: string; mime_type?: string };
+          };
+          const audio = json.output_audio;
+          if (audio?.data) {
+            ttsCooldownUntil.delete(ttsModel);
+            res.json({
+              audioBase64: audio.data,
+              mimeType: audio.mime_type || 'audio/wav',
+              model: ttsModel,
+            });
+            return;
+          }
+          lastErrMsg = 'No audio returned from Gemini TTS.';
+        } catch (ttsErr) {
+          const msg = ttsErr instanceof Error ? ttsErr.message : String(ttsErr ?? '');
+          lastErrMsg = msg.includes('abort') ? 'Gemini TTS timed out.' : 'Gemini TTS failed.';
+          continue;
+        }
       }
 
-      res.json({
-        audioBase64: audio.data,
-        mimeType: audio.mime_type || 'audio/wav',
-      });
+      if (sawQuota || lastStatus === 429) {
+        res.status(429).json({
+          quotaExceeded: true,
+          retryAfterMs: 60 * 1000,
+          error: lastErrMsg,
+        });
+        return;
+      }
+      res.status(lastStatus >= 400 ? lastStatus : 502).json({ error: lastErrMsg });
     } catch (err) {
       const mapped = mapGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });

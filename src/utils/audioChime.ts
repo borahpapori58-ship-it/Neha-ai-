@@ -103,7 +103,8 @@ export function stopIntruderAlarm(): void {
 
 export function cleanTextForSpeech(raw: string): string {
   return raw
-    .replace(/\[\[NEHA_ACTION:[\s\S]*?\]\]/g, '')
+    .replace(/\[\[NEHA_ACTION:[\s\S]*?\]\]/gi, '')
+    .replace(/\[\[NEHA_TONE:[\s\S]*?\]\]/gi, '')
     .replace(/```[\s\S]*?```/g, 'I have written the code in the transcript for you.')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
@@ -112,6 +113,53 @@ export function cleanTextForSpeech(raw: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Splits a long reply into at most 2 chunks so NEHA starts speaking the
+ * opening sentence right away while the rest synthesizes in parallel.
+ */
+export function splitTextForFastTts(text: string): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (trimmed.length <= 165) return [trimmed];
+
+  // Look for the first natural sentence boundary between chars 18 and 180
+  const windowStr = trimmed.slice(0, 185);
+  const sentenceRegex = /[.!?।॥](?:\s|$)/g;
+  let match: RegExpExecArray | null = null;
+  while ((match = sentenceRegex.exec(windowStr)) !== null) {
+    const endIdx = match.index + match[0].length;
+    if (endIdx >= 18) {
+      const first = trimmed.slice(0, endIdx).trim();
+      const rest = trimmed.slice(endIdx).trim().slice(0, 1350);
+      return rest ? [first, rest] : [first];
+    }
+  }
+
+  // Fallback: split on a comma/semicolon or whitespace around char 100-140
+  const softWindow = trimmed.slice(0, 145);
+  const softIdx = Math.max(softWindow.lastIndexOf(','), softWindow.lastIndexOf(';'), softWindow.lastIndexOf('—'));
+  const splitAt = softIdx >= 55 ? softIdx + 1 : softWindow.lastIndexOf(' ');
+  if (splitAt >= 45) {
+    const first = trimmed.slice(0, splitAt).trim();
+    const rest = trimmed.slice(splitAt).trim().slice(0, 1350);
+    return rest ? [first, rest] : [first];
+  }
+
+  return [trimmed.slice(0, 1500)];
+}
+
+/**
+ * Returns the first completed sentence once enough text has streamed in,
+ * so TTS synthesis can start in parallel while Gemini finishes generating.
+ */
+export function extractLeadingSentence(rawStreamed: string): string | null {
+  if (!rawStreamed || rawStreamed.includes('```')) return null;
+  const cleaned = cleanTextForSpeech(rawStreamed);
+  if (cleaned.length < 22) return null;
+  const match = cleaned.match(/^([\s\S]{18,175}?[.!?।॥])(?:\s|$)/);
+  return match ? match[1].trim() : null;
 }
 
 /**

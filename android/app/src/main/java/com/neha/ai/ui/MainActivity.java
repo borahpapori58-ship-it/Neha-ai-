@@ -3,13 +3,23 @@ package com.neha.ai.ui;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.PlaybackParams;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.util.Base64;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.GeolocationPermissions;
@@ -38,26 +48,32 @@ import androidx.webkit.WebViewAssetLoader;
 
 import com.neha.ai.ai.GeminiClient;
 import com.neha.ai.security.KeystoreHelper;
+import com.neha.ai.services.NehaAccessibilityService;
 import com.neha.ai.services.VoiceGuardianService;
 import com.neha.ai.system.AppLauncherHelper;
 import com.neha.ai.system.DeviceHealthHelper;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Hosts the exact production Google AI Studio preview UI (bundled in assets/www/)
  * via WebViewAssetLoader on https://appassets.androidplatform.net/, wired directly
- * to native Android Keystore, Gemini API, Torch, App Launcher, Device Health,
- * AccessibilityService, and VoiceGuardianService through the NehaNative bridge.
+ * to native Android Keystore, Gemini API, MediaPlayer WAV playback, native TextToSpeech,
+ * Torch, App Launcher, Play Store, Uninstall, Device Health, AccessibilityService,
+ * and VoiceGuardianService through the NehaNative bridge.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -69,6 +85,15 @@ public class MainActivity extends AppCompatActivity {
     private WebViewAssetLoader assetLoader;
     private final GeminiClient geminiClient = new GeminiClient();
     private final ExecutorService executor = Executors.newCachedThreadPool();
+
+    private MediaPlayer activeMediaPlayer;
+    private File activeTempAudioFile;
+    private AudioManager audioManager;
+    private AudioFocusRequest activeAudioFocusRequest;
+    private TextToSpeech nativeTts;
+    private volatile boolean nativeTtsReady = false;
+    private volatile String activeTtsRequestId = null;
+    private volatile String activeMediaRequestId = null;
 
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPermissionRequest;
@@ -122,6 +147,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        initNativeTts();
 
         Window window = getWindow();
         window.setStatusBarColor(MIDNIGHT_BG);
@@ -269,6 +298,313 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(START_URL);
     }
 
+    private void initNativeTts() {
+        try {
+            nativeTts = new TextToSpeech(this, status -> {
+                nativeTtsReady = (status == TextToSpeech.SUCCESS);
+                if (nativeTtsReady && nativeTts != null) {
+                    nativeTts.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build());
+                    nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                            if (utteranceId != null && utteranceId.equals(activeTtsRequestId)) {
+                                notifyAudioStarted(utteranceId);
+                            }
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            if (utteranceId != null && utteranceId.equals(activeTtsRequestId)) {
+                                activeTtsRequestId = null;
+                                abandonAudioFocus();
+                                resolveBridgeCall(utteranceId, "{\"ok\":true}");
+                            }
+                        }
+
+                        @Override
+                        public void onError(String utteranceId) {
+                            if (utteranceId != null && utteranceId.equals(activeTtsRequestId)) {
+                                activeTtsRequestId = null;
+                                abandonAudioFocus();
+                                resolveBridgeCall(utteranceId, "{\"ok\":false,\"error\":\"TTS playback error\"}");
+                            }
+                        }
+                    });
+                }
+            });
+        } catch (Exception ignored) {
+            nativeTtsReady = false;
+        }
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (activeAudioFocusRequest == null) {
+                    activeAudioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(attrs)
+                            .setAcceptsDelayedFocusGain(false)
+                            .setOnAudioFocusChangeListener(focusChange -> {
+                            })
+                            .build();
+                }
+                audioManager.requestAudioFocus(activeAudioFocusRequest);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeAudioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(activeAudioFocusRequest);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void stopNativeAudioInternal() {
+        if (activeMediaPlayer != null) {
+            try {
+                if (activeMediaPlayer.isPlaying()) {
+                    activeMediaPlayer.stop();
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                activeMediaPlayer.release();
+            } catch (Exception ignored) {
+            }
+            activeMediaPlayer = null;
+        }
+        if (activeTempAudioFile != null) {
+            try {
+                activeTempAudioFile.delete();
+            } catch (Exception ignored) {
+            }
+            activeTempAudioFile = null;
+        }
+        if (activeMediaRequestId != null) {
+            String prevMedia = activeMediaRequestId;
+            activeMediaRequestId = null;
+            resolveBridgeCall(prevMedia, "{\"ok\":true}");
+        }
+        if (nativeTts != null) {
+            try {
+                nativeTts.stop();
+            } catch (Exception ignored) {
+            }
+        }
+        if (activeTtsRequestId != null) {
+            String prev = activeTtsRequestId;
+            activeTtsRequestId = null;
+            resolveBridgeCall(prev, "{\"ok\":true}");
+        }
+        abandonAudioFocus();
+    }
+
+    private void playAudioBase64Internal(String requestId, String base64Data, String mimeType, float speed) {
+        final AtomicBoolean resolved = new AtomicBoolean(false);
+        Runnable finishError = () -> {
+            if (resolved.compareAndSet(false, true)) {
+                abandonAudioFocus();
+                resolveBridgeCall(requestId, "{\"ok\":false,\"error\":\"Native audio playback failed\"}");
+            }
+        };
+        Runnable finishOk = () -> {
+            if (resolved.compareAndSet(false, true)) {
+                abandonAudioFocus();
+                resolveBridgeCall(requestId, "{\"ok\":true}");
+            }
+        };
+
+        executor.execute(() -> {
+            File tempFile = null;
+            try {
+                if (base64Data == null || base64Data.trim().isEmpty()) {
+                    finishError.run();
+                    return;
+                }
+                String ext = ".wav";
+                if (mimeType != null) {
+                    String m = mimeType.toLowerCase(Locale.ROOT);
+                    if (m.contains("mpeg") || m.contains("mp3")) ext = ".mp3";
+                    else if (m.contains("ogg")) ext = ".ogg";
+                    else if (m.contains("mp4") || m.contains("m4a")) ext = ".m4a";
+                }
+                byte[] audioBytes = Base64.decode(base64Data, Base64.DEFAULT);
+                tempFile = File.createTempFile("neha_tts_", ext, getCacheDir());
+                try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    fos.write(audioBytes);
+                    fos.flush();
+                }
+
+                final File readyFile = tempFile;
+                runOnUiThread(() -> {
+                    try {
+                        stopNativeAudioInternal();
+                        requestAudioFocus();
+                        activeTempAudioFile = readyFile;
+                        activeMediaRequestId = requestId;
+
+                        MediaPlayer mp = new MediaPlayer();
+                        activeMediaPlayer = mp;
+                        mp.setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build());
+                        mp.setDataSource(readyFile.getAbsolutePath());
+                        mp.setVolume(1.0f, 1.0f);
+                        mp.setOnPreparedListener(player -> {
+                            try {
+                                player.start();
+                                notifyAudioStarted(requestId);
+                                float clamped = Math.max(0.8f, Math.min(1.25f, speed));
+                                if (Math.abs(clamped - 1.0f) > 0.02f) {
+                                    try {
+                                        PlaybackParams params = player.getPlaybackParams();
+                                        params.setSpeed(clamped);
+                                        player.setPlaybackParams(params);
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            } catch (Exception e) {
+                                if (requestId.equals(activeMediaRequestId)) {
+                                    activeMediaRequestId = null;
+                                }
+                                stopNativeAudioInternal();
+                                finishError.run();
+                            }
+                        });
+                        mp.setOnCompletionListener(player -> {
+                            if (requestId.equals(activeMediaRequestId)) {
+                                activeMediaRequestId = null;
+                            }
+                            stopNativeAudioInternal();
+                            finishOk.run();
+                        });
+                        mp.setOnErrorListener((player, what, extra) -> {
+                            if (requestId.equals(activeMediaRequestId)) {
+                                activeMediaRequestId = null;
+                            }
+                            stopNativeAudioInternal();
+                            finishError.run();
+                            return true;
+                        });
+                        mp.prepareAsync();
+                    } catch (Exception e) {
+                        if (requestId.equals(activeMediaRequestId)) {
+                            activeMediaRequestId = null;
+                        }
+                        stopNativeAudioInternal();
+                        finishError.run();
+                    }
+                });
+            } catch (Exception e) {
+                if (tempFile != null) {
+                    try {
+                        tempFile.delete();
+                    } catch (Exception ignored) {
+                    }
+                }
+                finishError.run();
+            }
+        });
+    }
+
+    private Locale resolveLocale(String langCode) {
+        if (langCode == null || langCode.trim().isEmpty() || "auto".equalsIgnoreCase(langCode)) {
+            return new Locale("en", "IN");
+        }
+        String normalized = langCode.trim().replace('_', '-');
+        String[] parts = normalized.split("-");
+        if (parts.length >= 2) {
+            return new Locale(parts[0], parts[1]);
+        }
+        return new Locale(parts[0]);
+    }
+
+    private void pickBestFemaleNativeVoice(Locale targetLocale) {
+        if (nativeTts == null) return;
+        try {
+            int avail = nativeTts.isLanguageAvailable(targetLocale);
+            Locale chosenLocale = targetLocale;
+            if (avail >= TextToSpeech.LANG_AVAILABLE) {
+                nativeTts.setLanguage(targetLocale);
+            } else {
+                Locale enIn = new Locale("en", "IN");
+                nativeTts.setLanguage(enIn);
+                chosenLocale = enIn;
+            }
+            Set<Voice> voices = nativeTts.getVoices();
+            if (voices == null || voices.isEmpty()) return;
+
+            String wantLang = chosenLocale.getLanguage().toLowerCase(Locale.ROOT);
+            Voice best = null;
+            int bestScore = -1;
+            for (Voice v : voices) {
+                if (v == null || v.getLocale() == null) continue;
+                String vLang = v.getLocale().getLanguage().toLowerCase(Locale.ROOT);
+                if (!vLang.equals(wantLang)) continue;
+                String name = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
+                int score = 10;
+                if (v.getLocale().getCountry().equalsIgnoreCase(chosenLocale.getCountry())) score += 4;
+                if (!v.isNetworkConnectionRequired()) score += 3;
+                // Prefer typical female Indian/Google voice tags when present
+                if (name.contains("female") || name.contains("hif") || name.contains("ena")
+                        || name.contains("enc") || name.contains("ind") || name.contains("sfg")
+                        || name.contains("iad") || name.contains("hid") || name.contains("hia")) {
+                    score += 5;
+                }
+                if (v.getQuality() >= Voice.QUALITY_HIGH) score += 2;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = v;
+                }
+            }
+            if (best != null && bestScore >= 10) {
+                nativeTts.setVoice(best);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void speakNativeTtsInternal(String requestId, String text, String langCode, float rate, float pitch) {
+        runOnUiThread(() -> {
+            if (!nativeTtsReady || nativeTts == null || text == null || text.trim().isEmpty()) {
+                resolveBridgeCall(requestId, "{\"ok\":false,\"error\":\"Native TTS unavailable\"}");
+                return;
+            }
+            try {
+                stopNativeAudioInternal();
+                requestAudioFocus();
+                pickBestFemaleNativeVoice(resolveLocale(langCode));
+                nativeTts.setSpeechRate(Math.max(0.75f, Math.min(1.3f, rate)));
+                nativeTts.setPitch(Math.max(0.85f, Math.min(1.35f, pitch)));
+                activeTtsRequestId = requestId;
+                int res = nativeTts.speak(text.trim(), TextToSpeech.QUEUE_FLUSH, null, requestId);
+                if (res != TextToSpeech.SUCCESS) {
+                    activeTtsRequestId = null;
+                    abandonAudioFocus();
+                    resolveBridgeCall(requestId, "{\"ok\":false,\"error\":\"Native TTS failed to start\"}");
+                }
+            } catch (Exception e) {
+                activeTtsRequestId = null;
+                abandonAudioFocus();
+                resolveBridgeCall(requestId, "{\"ok\":false,\"error\":\"Native TTS exception\"}");
+            }
+        });
+    }
+
     private void handleWebPermissionRequest(PermissionRequest request) {
         String[] resources = request.getResources();
         List<String> neededPerms = new ArrayList<>();
@@ -336,7 +672,6 @@ public class MainActivity extends AppCompatActivity {
         if (cleanPath.isEmpty()) {
             cleanPath = "index.html";
         }
-        // Prevent path traversal
         if (cleanPath.contains("..")) {
             return null;
         }
@@ -346,7 +681,6 @@ public class MainActivity extends AppCompatActivity {
             InputStream is = getAssets().open(assetPath);
             return new WebResourceResponse(guessMimeType(cleanPath), "UTF-8", is);
         } catch (IOException notFound) {
-            // SPA fallback only for extension-less routes
             String lastSegment = cleanPath.substring(cleanPath.lastIndexOf('/') + 1);
             if (!lastSegment.contains(".")) {
                 try {
@@ -412,6 +746,15 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void notifyAudioStarted(String requestId) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "window.__nehaNativeAudioStarted && window.__nehaNativeAudioStarted("
+                    + JSONObject.quote(requestId) + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
     private void resolveBridgeCall(String requestId, String jsonPayload) {
         runOnUiThread(() -> {
             if (webView == null) return;
@@ -432,6 +775,14 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        stopNativeAudioInternal();
+        if (nativeTts != null) {
+            try {
+                nativeTts.shutdown();
+            } catch (Exception ignored) {
+            }
+            nativeTts = null;
+        }
         executor.shutdownNow();
         if (pendingWebPermissionRequest != null) {
             pendingWebPermissionRequest.deny();
@@ -518,6 +869,32 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean isAccessibilityEnabled() {
+            return NehaAccessibilityService.isEnabled();
+        }
+
+        @JavascriptInterface
+        public boolean openPlayStoreApp(String query, String mode) {
+            boolean isUpdate = "update".equalsIgnoreCase(mode);
+            return AppLauncherHelper.openPlayStore(MainActivity.this, query, isUpdate);
+        }
+
+        @JavascriptInterface
+        public boolean uninstallApp(String appName) {
+            return AppLauncherHelper.promptUninstallApp(MainActivity.this, appName);
+        }
+
+        @JavascriptInterface
+        public boolean performGesture(String gesture, double xPercent, double yPercent, String targetText) {
+            return NehaAccessibilityService.performGestureAction(
+                    gesture,
+                    (float) xPercent,
+                    (float) yPercent,
+                    targetText
+            );
+        }
+
+        @JavascriptInterface
         public String getDeviceHealthJson() {
             return DeviceHealthHelper.getHealthJson(MainActivity.this);
         }
@@ -538,6 +915,21 @@ public class MainActivity extends AppCompatActivity {
                 String resultJson = geminiClient.synthesizeTtsSync(apiKey, payloadJson);
                 resolveBridgeCall(requestId, resultJson);
             });
+        }
+
+        @JavascriptInterface
+        public void playAudioBase64Async(String requestId, String base64Data, String mimeType, double speed) {
+            playAudioBase64Internal(requestId, base64Data, mimeType, (float) speed);
+        }
+
+        @JavascriptInterface
+        public void speakNativeTtsAsync(String requestId, String text, String langCode, double rate, double pitch) {
+            speakNativeTtsInternal(requestId, text, langCode, (float) rate, (float) pitch);
+        }
+
+        @JavascriptInterface
+        public void stopNativeAudio() {
+            runOnUiThread(MainActivity.this::stopNativeAudioInternal);
         }
 
         @JavascriptInterface

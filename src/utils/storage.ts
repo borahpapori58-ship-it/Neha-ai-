@@ -84,7 +84,7 @@ export function loadMemories(): MemoryItem[] {
 }
 
 export function saveMemories(memories: MemoryItem[]): void {
-  writeJson(KEYS.memories, memories);
+  writeJson(KEYS.memories, memories.slice(0, 250));
 }
 
 export function loadReminders(): ReminderItem[] {

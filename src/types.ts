@@ -78,6 +78,12 @@ export type NehaActionType =
   | 'add_reminder'
   | 'touch_guard'
   | 'save_memory'
+  | 'forget_memory'
+  | 'launch_app'
+  | 'install_app'
+  | 'update_app'
+  | 'uninstall_app'
+  | 'gesture_action'
   | 'open_url'
   | 'open_settings'
   | 'open_camera'
@@ -104,6 +110,20 @@ export interface NehaAction {
   facing?: 'user' | 'environment';
   phone?: string;
   text?: string;
+  query?: string;
+  clearAll?: boolean;
+  name?: string;
+  gesture?:
+    | 'tap'
+    | 'swipe_up'
+    | 'swipe_down'
+    | 'swipe_left'
+    | 'swipe_right'
+    | 'back'
+    | 'home'
+    | 'click_text';
+  x?: number;
+  y?: number;
   url?: string;
   label?: string;
   tab?: SettingsTab;
