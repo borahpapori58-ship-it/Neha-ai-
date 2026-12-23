@@ -20,7 +20,7 @@ jobs:
 
       - name: Build exact NEHA AI web preview (dist/)
         run: |
-          npm install --no-audit --no-fund
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
       - name: Bundle AI Studio web preview into Android assets
@@ -37,6 +37,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
 
       - name: Copy NEHA AI launcher icons into Android mipmap folders
         run: |

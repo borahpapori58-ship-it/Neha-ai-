@@ -255,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
                         "(function(){return window.__nehaNativeBackPressed ? !!window.__nehaNativeBackPressed() : false;})()",
                         value -> {
                             if (!"true".equals(value)) {
-                                if (webView.canGoBack()) {
+                                if (webView != null && webView.canGoBack()) {
                                     webView.goBack();
                                 } else {
                                     finish();
@@ -445,7 +445,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private class NehaNativeBridge {
+    public final class NehaNativeBridge {
 
         @JavascriptInterface
         public boolean isNativeAndroid() {
