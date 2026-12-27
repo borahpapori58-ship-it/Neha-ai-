@@ -1311,7 +1311,7 @@ public class GeminiClient {
             }
 
             JSONObject payload = new JSONObject();
-            payload.put("model", DEFAULT_MODEL);
+            payload.put("model", MODELS[0]);
             payload.put("system_instruction", sysPrompt);
             payload.put("input", inputParts);
             JSONObject gen = new JSONObject();
@@ -1321,7 +1321,7 @@ public class GeminiClient {
             payload.put("store", false);
 
             Request req = new Request.Builder()
-                    .url(INTERACTIONS_ENDPOINT)
+                    .url(INTERACTIONS_URL)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", trimmedKey)
                     .header("User-Agent", "aistudio-build")
@@ -1336,7 +1336,7 @@ public class GeminiClient {
                 JSONObject res = new JSONObject();
                 res.put("ok", true);
                 res.put("fullText", outText);
-                res.put("model", DEFAULT_MODEL);
+                res.put("model", MODELS[0]);
                 return res.toString();
             }
         } catch (Exception e) {
@@ -1369,7 +1369,7 @@ public class GeminiClient {
                     + "Produce exactly 5 scenes and 3 quiz questions. Use accurate facts only.";
 
             JSONObject payload = new JSONObject();
-            payload.put("model", DEFAULT_MODEL);
+            payload.put("model", MODELS[0]);
             payload.put("input", prompt);
             JSONObject gen = new JSONObject();
             gen.put("thinking_level", "minimal");
@@ -1378,7 +1378,7 @@ public class GeminiClient {
             payload.put("store", false);
 
             Request req = new Request.Builder()
-                    .url(INTERACTIONS_ENDPOINT)
+                    .url(INTERACTIONS_URL)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", trimmedKey)
                     .header("User-Agent", "aistudio-build")
@@ -1397,7 +1397,7 @@ public class GeminiClient {
                 JSONObject res = new JSONObject();
                 res.put("ok", true);
                 res.put("outline", outline);
-                res.put("model", DEFAULT_MODEL);
+                res.put("model", MODELS[0]);
                 return res.toString();
             }
         } catch (Exception e) {
@@ -1428,7 +1428,7 @@ public class GeminiClient {
                     + ". Keep concise (3-6 sentences) and ask if the doubt is cleared.";
 
             JSONObject payload = new JSONObject();
-            payload.put("model", DEFAULT_MODEL);
+            payload.put("model", MODELS[0]);
             payload.put("system_instruction", sysPrompt);
             payload.put("input", "Student doubt: " + question);
             JSONObject gen = new JSONObject();
@@ -1438,7 +1438,7 @@ public class GeminiClient {
             payload.put("store", false);
 
             Request req = new Request.Builder()
-                    .url(INTERACTIONS_ENDPOINT)
+                    .url(INTERACTIONS_URL)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", trimmedKey)
                     .header("User-Agent", "aistudio-build")
@@ -1450,7 +1450,7 @@ public class GeminiClient {
                 JSONObject res = new JSONObject();
                 res.put("ok", true);
                 res.put("answer", extractOutputText(new JSONObject(respBody)));
-                res.put("model", DEFAULT_MODEL);
+                res.put("model", MODELS[0]);
                 return res.toString();
             }
         } catch (Exception e) {
