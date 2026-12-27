@@ -1,4 +1,7 @@
 import type {
+  AiOperatingMode,
+  AuthorizedVoiceProfile,
+  CustomAvatarConfig,
   IntruderCapture,
   MemoryItem,
   OwnerVoiceProfile,
@@ -6,6 +9,7 @@ import type {
   TouchGuardSettings,
   TranscriptMessage,
   UserProfile,
+  VoiceIdentityPolicy,
   VoiceSettings,
 } from '../types';
 
@@ -20,10 +24,16 @@ const KEYS = {
   intruderCaptures: 'neha_ai_intruder_captures_v1',
   ownerVoice: 'neha_ai_owner_voice_v1',
   ownerVoiceOnly: 'neha_ai_owner_voice_only_v1',
+  authorizedVoices: 'neha_ai_authorized_voices_v2',
+  voicePolicy: 'neha_ai_voice_policy_v2',
+  aiMode: 'neha_ai_operating_mode_v1',
+  offlineModelId: 'neha_ai_offline_model_id_v1',
+  customAvatarMeta: 'neha_ai_custom_avatar_meta_v1',
 } as const;
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   language: 'auto',
+  offlineLanguage: 'hi-IN',
   voiceURI: '',
   speechRate: 0.98,
   speechPitch: 1.06,
@@ -76,7 +86,13 @@ export function loadMessages(): TranscriptMessage[] {
 }
 
 export function saveMessages(messages: TranscriptMessage[]): void {
-  writeJson(KEYS.messages, messages.slice(-120));
+  // Strip large binary mediaPreview payloads before writing localStorage quota
+  const safe = messages.slice(-120).map((m) =>
+    m.mediaPreview && m.mediaPreview.dataUrl.length > 80_000
+      ? { ...m, mediaPreview: undefined }
+      : m
+  );
+  writeJson(KEYS.messages, safe);
 }
 
 export function loadMemories(): MemoryItem[] {
@@ -149,12 +165,87 @@ export function saveOwnerVoiceProfile(profile: OwnerVoiceProfile | null): void {
   writeJson(KEYS.ownerVoice, profile);
 }
 
+export function loadAuthorizedVoices(): AuthorizedVoiceProfile[] {
+  const list = readJson<AuthorizedVoiceProfile[]>(KEYS.authorizedVoices, []);
+  if (list.length > 0) return list;
+  // Migrate legacy single owner profile seamlessly
+  const legacy = loadOwnerVoiceProfile();
+  if (legacy) {
+    const migrated: AuthorizedVoiceProfile = {
+      ...legacy,
+      id: 'owner_primary',
+      name: 'Owner',
+      role: 'owner',
+      enabled: true,
+      sampleDurationSec: legacy.sampleDurationSec || 4,
+      samplesCount: legacy.samplesCount || 1,
+    };
+    writeJson(KEYS.authorizedVoices, [migrated]);
+    return [migrated];
+  }
+  return [];
+}
+
+export function saveAuthorizedVoices(list: AuthorizedVoiceProfile[]): void {
+  writeJson(KEYS.authorizedVoices, list);
+  const owner = list.find((p) => p.role === 'owner' && p.enabled) || list.find((p) => p.enabled) || null;
+  saveOwnerVoiceProfile(
+    owner
+      ? {
+          enrolledAt: owner.enrolledAt,
+          avgPitchHz: owner.avgPitchHz,
+          spectralCentroid: owner.spectralCentroid,
+          zcr: owner.zcr,
+          bands: owner.bands,
+          sampleDurationSec: owner.sampleDurationSec,
+          samplesCount: owner.samplesCount,
+        }
+      : null
+  );
+}
+
+export function loadVoicePolicy(): VoiceIdentityPolicy {
+  return readJson<VoiceIdentityPolicy>(KEYS.voicePolicy, 'authorized_only');
+}
+
+export function saveVoicePolicy(policy: VoiceIdentityPolicy): void {
+  writeJson(KEYS.voicePolicy, policy);
+}
+
 export function loadOwnerVoiceOnly(): boolean {
   return readJson<boolean>(KEYS.ownerVoiceOnly, false);
 }
 
 export function saveOwnerVoiceOnly(enabled: boolean): void {
   writeJson(KEYS.ownerVoiceOnly, enabled);
+}
+
+export function loadAiMode(): AiOperatingMode {
+  return readJson<AiOperatingMode>(KEYS.aiMode, 'hybrid');
+}
+
+export function saveAiMode(mode: AiOperatingMode): void {
+  writeJson(KEYS.aiMode, mode);
+}
+
+export function loadOfflineModelId(): string {
+  return readJson<string>(KEYS.offlineModelId, 'auto');
+}
+
+export function saveOfflineModelId(id: string): void {
+  writeJson(KEYS.offlineModelId, id);
+}
+
+export function loadCustomAvatarMeta(): CustomAvatarConfig {
+  return readJson<CustomAvatarConfig>(KEYS.customAvatarMeta, { kind: 'default' });
+}
+
+export function saveCustomAvatarMeta(meta: CustomAvatarConfig): void {
+  writeJson(KEYS.customAvatarMeta, {
+    kind: meta.kind,
+    name: meta.name,
+    updatedAt: meta.updatedAt,
+  });
 }
 
 export function formatShortTime(date: Date = new Date()): string {

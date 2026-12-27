@@ -12,6 +12,9 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,11 +50,15 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import com.neha.ai.ai.GeminiClient;
+import com.neha.ai.chat.ChatDatabaseHelper;
+import com.neha.ai.local.LocalModelManager;
 import com.neha.ai.security.KeystoreHelper;
 import com.neha.ai.services.NehaAccessibilityService;
 import com.neha.ai.services.VoiceGuardianService;
 import com.neha.ai.system.AppLauncherHelper;
 import com.neha.ai.system.DeviceHealthHelper;
+import com.neha.ai.system.MediaStudioHelper;
+import com.neha.ai.topic.TopicLessonHelper;
 
 import org.json.JSONObject;
 
@@ -84,6 +91,9 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private final GeminiClient geminiClient = new GeminiClient();
+    private LocalModelManager localModelManager;
+    private ChatDatabaseHelper chatDb;
+    private TopicLessonHelper topicDb;
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
     private MediaPlayer activeMediaPlayer;
@@ -150,6 +160,9 @@ public class MainActivity extends AppCompatActivity {
 
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        localModelManager = new LocalModelManager(this);
+        chatDb = new ChatDatabaseHelper(this);
+        topicDb = new TopicLessonHelper(this);
         initNativeTts();
 
         Window window = getWindow();
@@ -260,11 +273,28 @@ public class MainActivity extends AppCompatActivity {
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("*/*");
                     String[] acceptTypes = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : null;
-                    if (acceptTypes != null && acceptTypes.length > 0 && !acceptTypes[0].isEmpty()) {
-                        intent.putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes);
+                    if (acceptTypes != null && acceptTypes.length > 0) {
+                        java.util.List<String> validMimes = new java.util.ArrayList<>();
+                        boolean allowAny = false;
+                        for (String raw : acceptTypes) {
+                            if (raw == null) continue;
+                            String t = raw.trim();
+                            if (t.isEmpty() || "*/*".equals(t) || t.startsWith(".")) {
+                                allowAny = true;
+                                break;
+                            }
+                            if (t.contains("/")) {
+                                validMimes.add(t);
+                            }
+                        }
+                        if (!allowAny && !validMimes.isEmpty()) {
+                            intent.putExtra(Intent.EXTRA_MIME_TYPES, validMimes.toArray(new String[0]));
+                        }
                     }
-                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
-                    fileChooserLauncher.launch(Intent.createChooser(intent, "Attach file for NEHA"));
+                    boolean allowMultiple = fileChooserParams != null
+                            && fileChooserParams.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple);
+                    fileChooserLauncher.launch(Intent.createChooser(intent, "Choose file for NEHA"));
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
@@ -533,6 +563,19 @@ public class MainActivity extends AppCompatActivity {
         return new Locale(parts[0]);
     }
 
+    private boolean isNetworkOnline() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network active = cm.getActiveNetwork();
+            if (active == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void pickBestFemaleNativeVoice(Locale targetLocale) {
         if (nativeTts == null) return;
         try {
@@ -548,6 +591,7 @@ public class MainActivity extends AppCompatActivity {
             Set<Voice> voices = nativeTts.getVoices();
             if (voices == null || voices.isEmpty()) return;
 
+            boolean online = isNetworkOnline();
             String wantLang = chosenLocale.getLanguage().toLowerCase(Locale.ROOT);
             Voice best = null;
             int bestScore = -1;
@@ -555,17 +599,28 @@ public class MainActivity extends AppCompatActivity {
                 if (v == null || v.getLocale() == null) continue;
                 String vLang = v.getLocale().getLanguage().toLowerCase(Locale.ROOT);
                 if (!vLang.equals(wantLang)) continue;
+                if (!online && v.isNetworkConnectionRequired()) continue;
                 String name = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
                 int score = 10;
-                if (v.getLocale().getCountry().equalsIgnoreCase(chosenLocale.getCountry())) score += 4;
-                if (!v.isNetworkConnectionRequired()) score += 3;
-                // Prefer typical female Indian/Google voice tags when present
-                if (name.contains("female") || name.contains("hif") || name.contains("ena")
-                        || name.contains("enc") || name.contains("ind") || name.contains("sfg")
-                        || name.contains("iad") || name.contains("hid") || name.contains("hia")) {
-                    score += 5;
+                if (v.getLocale().getCountry().equalsIgnoreCase(chosenLocale.getCountry())) score += 5;
+                // When online, strongly prefer Google's natural neural voices over robotic local formant voices
+                if (online && (v.isNetworkConnectionRequired() || name.contains("network") || name.contains("wavenet"))) {
+                    score += 8;
+                } else if (!online && !v.isNetworkConnectionRequired()) {
+                    score += 4;
                 }
-                if (v.getQuality() >= Voice.QUALITY_HIGH) score += 2;
+                if (v.getQuality() >= Voice.QUALITY_VERY_HIGH) score += 7;
+                else if (v.getQuality() >= Voice.QUALITY_HIGH) score += 4;
+                // Prefer known soft female Indian/Google voice tags (and penalize obvious male tags)
+                if (name.contains("female") || name.contains("hif") || name.contains("hie")
+                        || name.contains("hia") || name.contains("hid") || name.contains("ena")
+                        || name.contains("enc") || name.contains("enf") || name.contains("sfg")
+                        || name.contains("iad")) {
+                    score += 6;
+                }
+                if (name.contains("male") && !name.contains("female")) {
+                    score -= 10;
+                }
                 if (score > bestScore) {
                     bestScore = score;
                     best = v;
@@ -713,6 +768,9 @@ public class MainActivity extends AppCompatActivity {
         if (lower.endsWith(".mp3")) return "audio/mpeg";
         if (lower.endsWith(".wav")) return "audio/wav";
         if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".webm")) return "video/webm";
+        if (lower.endsWith(".glb")) return "model/gltf-binary";
+        if (lower.endsWith(".gltf")) return "model/gltf+json";
 
         String ext = MimeTypeMap.getFileExtensionFromUrl(lower);
         String guessed = ext != null ? MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) : null;
@@ -782,6 +840,10 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             nativeTts = null;
+        }
+        if (localModelManager != null) {
+            localModelManager.shutdown();
+            localModelManager = null;
         }
         executor.shutdownNow();
         if (pendingWebPermissionRequest != null) {
@@ -918,6 +980,15 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void callTranscribeAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.transcribeAudioSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
         public void playAudioBase64Async(String requestId, String base64Data, String mimeType, double speed) {
             playAudioBase64Internal(requestId, base64Data, mimeType, (float) speed);
         }
@@ -930,6 +1001,156 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void stopNativeAudio() {
             runOnUiThread(MainActivity.this::stopNativeAudioInternal);
+        }
+
+        @JavascriptInterface
+        public boolean shareMediaFile(String base64Data, String mimeType, String title) {
+            return MediaStudioHelper.shareMediaFile(MainActivity.this, base64Data, mimeType, title);
+        }
+
+        @JavascriptInterface
+        public boolean saveMediaToGallery(String base64Data, String mimeType, String filename) {
+            return MediaStudioHelper.saveMediaToGallery(MainActivity.this, base64Data, mimeType, filename);
+        }
+
+        @JavascriptInterface
+        public String getDeviceSpecsJson() {
+            return MediaStudioHelper.getDeviceSpecsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getMediaStatusJson() {
+            String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+            return geminiClient.getMediaStatusJson(apiKey);
+        }
+
+        @JavascriptInterface
+        public void callEnhancePromptAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.enhancePromptSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public void callSuggestEditAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.suggestEditSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public void callGenerateImageAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.generateImageSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public void callGenerateVideoAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.generateVideoSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public String getLocalLlmCapabilitiesJson() {
+            return localModelManager != null ? localModelManager.getCapabilitiesJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public String listInstalledLocalModelsJson() {
+            return localModelManager != null ? localModelManager.listInstalledJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void searchHuggingFaceModelsAsync(String requestId, String query, int limit) {
+            executor.execute(() -> {
+                String res = localModelManager != null
+                        ? localModelManager.searchHuggingFaceJson(query, limit)
+                        : "{\"ok\":false,\"error\":\"LocalModelManager unavailable\"}";
+                resolveBridgeCall(requestId, res);
+            });
+        }
+
+        @JavascriptInterface
+        public void startLocalModelDownload(String modelId, String downloadUrl, String filename, long expectedBytes) {
+            if (localModelManager == null) return;
+            localModelManager.startDownload(modelId, downloadUrl, filename, expectedBytes, (id, stateJson) -> runOnUiThread(() -> {
+                if (webView == null) return;
+                String js = "window.__nehaLocalModelProgress && window.__nehaLocalModelProgress("
+                        + JSONObject.quote(id) + "," + JSONObject.quote(stateJson) + ");";
+                webView.evaluateJavascript(js, null);
+            }));
+        }
+
+        @JavascriptInterface
+        public void pauseLocalModelDownload(String modelId) {
+            if (localModelManager != null) localModelManager.pauseDownload(modelId);
+        }
+
+        @JavascriptInterface
+        public void cancelLocalModelDownload(String modelId) {
+            if (localModelManager != null) localModelManager.cancelDownload(modelId);
+        }
+
+        @JavascriptInterface
+        public boolean deleteLocalModel(String modelId) {
+            return localModelManager != null && localModelManager.deleteModel(modelId);
+        }
+
+        @JavascriptInterface
+        public boolean saveChatThreadsJson(String threadsJson) {
+            return chatDb != null && chatDb.saveThreadsJson(threadsJson);
+        }
+
+        @JavascriptInterface
+        public String loadChatThreadsJson() {
+            return chatDb != null ? chatDb.loadThreadsJson() : "[]";
+        }
+
+        @JavascriptInterface
+        public void callDirectChatAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.sendDirectChatSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public boolean saveTopicLessonsJson(String lessonsJson) {
+            return topicDb != null && topicDb.saveLessonsJson(lessonsJson);
+        }
+
+        @JavascriptInterface
+        public String loadTopicLessonsJson() {
+            return topicDb != null ? topicDb.loadLessonsJson() : "[]";
+        }
+
+        @JavascriptInterface
+        public void callTopicOutlineAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.generateTopicOutlineSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
+        }
+
+        @JavascriptInterface
+        public void callTopicDoubtAsync(String requestId, String payloadJson) {
+            executor.execute(() -> {
+                String apiKey = KeystoreHelper.readApiKey(MainActivity.this);
+                String resultJson = geminiClient.answerTopicDoubtSync(apiKey, payloadJson);
+                resolveBridgeCall(requestId, resultJson);
+            });
         }
 
         @JavascriptInterface

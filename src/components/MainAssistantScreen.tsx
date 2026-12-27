@@ -15,6 +15,7 @@ import {
   Code2,
   Cpu,
   Crown,
+  Download,
   Droplets,
   ExternalLink,
   FileText,
@@ -37,15 +38,22 @@ import {
   Sun,
   Trash2,
   Video,
+  Wand2,
   Wind,
   X,
 } from 'lucide-react';
 import { MessageContent } from './MessageContent';
+import { Avatar3DViewer } from './Avatar3DViewer';
 import { readDeviceHealth } from '../utils/deviceHealth';
 import { sanitizeActionUrl } from '../utils/commandRouter';
+import { downloadDataUrl } from '../utils/mediaLibrary';
+import { isNativeAndroid, saveNativeMediaToGallery } from '../utils/nativeBridge';
+import type { InlineChatMediaTask } from '../utils/inlineChatMedia';
 import type {
+  CustomAvatarConfig,
   DeviceHealthSnapshot,
   FileAttachmentPayload,
+  MediaStudioSection,
   OrbState,
   SettingsTab,
   TranscriptMessage,
@@ -70,10 +78,16 @@ interface MainAssistantScreenProps {
   onOpenCamera: () => void;
   onTakeScreenshot: () => void;
   onClearTranscript: () => void;
-  onSubmitTextFallback: (text: string, attachment?: FileAttachmentPayload) => void;
+  onSubmitTextFallback: (
+    text: string,
+    attachment?: FileAttachmentPayload,
+    inlineTask?: InlineChatMediaTask
+  ) => void;
   speechSupported: boolean;
   torchOn?: boolean;
   onTurnOffTorch?: () => void;
+  customAvatar?: CustomAvatarConfig;
+  onOpenMediaStudio?: (section?: MediaStudioSection) => void;
 }
 
 function getTimeGreeting(now: Date): string {
@@ -184,11 +198,14 @@ export function MainAssistantScreen({
   speechSupported,
   torchOn = false,
   onTurnOffTorch,
+  customAvatar,
+  onOpenMediaStudio,
 }: MainAssistantScreenProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [draft, setDraft] = useState('');
   const [health, setHealth] = useState<DeviceHealthSnapshot | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [activeTool, setActiveTool] = useState<InlineChatMediaTask | null>(null);
   const [pendingAttachment, setPendingAttachment] = useState<FileAttachmentPayload | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
@@ -258,10 +275,6 @@ export function MainAssistantScreen({
   const handleFileSelected = (file: File | undefined) => {
     if (!file) return;
     setAttachError(null);
-    if (file.size > 7 * 1024 * 1024) {
-      setAttachError('File is larger than 7 MB. Please choose a smaller photo, video, PDF, or doc.');
-      return;
-    }
     const mime = file.type || 'application/octet-stream';
     const isTextLike =
       mime.startsWith('text/') ||
@@ -310,15 +323,18 @@ export function MainAssistantScreen({
     const mime = pendingAttachment?.mimeType || '';
     const promptToSend =
       cleaned ||
-      (mime.startsWith('image/')
+      (activeTool === 'image_edit'
+        ? 'Enhance this photo with a cinematic warm look.'
+        : mime.startsWith('image/')
         ? 'Please describe and analyze this image.'
         : mime.startsWith('video/')
         ? 'Please watch and analyze this video in detail.'
         : mime.startsWith('audio/')
         ? 'Please listen to, transcribe, and summarize this audio.'
         : 'Please summarize and analyze this attached file.');
-    onSubmitTextFallback(promptToSend, pendingAttachment || undefined);
+    onSubmitTextFallback(promptToSend, pendingAttachment || undefined, activeTool || undefined);
     setDraft('');
+    setActiveTool(null);
     setPendingAttachment(null);
     setAttachError(null);
     setAttachOpen(false);
@@ -334,7 +350,7 @@ export function MainAssistantScreen({
   };
 
   return (
-    <main className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#050614] text-slate-100">
+    <main className="neha-app-root relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#050614] text-slate-100">
       {/* Ambient midnight indigo + magenta-blue lighting backdrop */}
       <div
         className="pointer-events-none fixed inset-0"
@@ -578,11 +594,33 @@ export function MainAssistantScreen({
               <div
                 className={`neha-portrait-frame relative w-full overflow-hidden rounded-3xl bg-[#0B0D24] transition-all duration-300 ${portraitStateClass}`}
               >
-                <img
-                  src="/assets/neha-portrait.jpg"
-                  alt="Neha AI companion smiling inside a glowing purple and blue room"
-                  className="block aspect-[868/616] w-full object-cover object-top select-none"
-                />
+                {customAvatar?.kind === 'video' && customAvatar.dataUrl ? (
+                  <video
+                    src={customAvatar.dataUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="block aspect-[868/616] w-full object-cover object-top select-none"
+                  />
+                ) : customAvatar?.kind === 'model3d' && customAvatar.dataUrl ? (
+                  <Avatar3DViewer
+                    url={customAvatar.dataUrl}
+                    orbState={orbState}
+                    name={customAvatar.name}
+                    className="block aspect-[868/616] w-full"
+                  />
+                ) : (
+                  <img
+                    src={
+                      customAvatar?.kind === 'image' && customAvatar.dataUrl
+                        ? customAvatar.dataUrl
+                        : '/assets/neha-portrait.jpg'
+                    }
+                    alt="Neha AI companion smiling inside a glowing purple and blue room"
+                    className="block aspect-[868/616] w-full object-cover object-top select-none"
+                  />
+                )}
                 <div
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050614]/90 via-[#050614]/35 to-transparent"
                   aria-hidden="true"
@@ -706,17 +744,61 @@ export function MainAssistantScreen({
                       {msg.timestamp}
                     </span>
                     <span
-                      className={`whitespace-nowrap font-semibold ${
+                      className={`truncate whitespace-nowrap font-semibold ${
                         isNeha ? 'text-fuchsia-300' : 'text-cyan-300'
                       }`}
+                      title={!isNeha && msg.speakerName ? `Verified speaker: ${msg.speakerName}` : undefined}
                     >
-                      {isNeha ? 'Neha' : 'You'} :
+                      {isNeha ? 'Neha' : msg.speakerName ? msg.speakerName : 'You'} :
                     </span>
                     <div className="min-w-0 text-slate-100">
                       {msg.attachmentName ? (
                         <div className="mb-1 inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-sky-950/40 px-2 py-0.5 text-[11px] text-sky-200">
                           <FileText className="h-3 w-3" />
                           <span className="max-w-[180px] truncate">{msg.attachmentName}</span>
+                        </div>
+                      ) : null}
+                      {msg.mediaPreview ? (
+                        <div className="mb-1.5 overflow-hidden rounded-xl border border-sky-400/25 bg-[#050816]">
+                          {msg.mediaPreview.kind === 'video' ? (
+                            <video src={msg.mediaPreview.dataUrl} controls playsInline className="max-h-56 w-full object-contain" />
+                          ) : (
+                            <img src={msg.mediaPreview.dataUrl} alt={msg.mediaPreview.title} className="max-h-56 w-full object-contain" />
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 border-t border-sky-400/20 bg-black/40 px-2.5 py-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const mp = msg.mediaPreview!;
+                                const safeName = (mp.title || 'neha-creation').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32);
+                                const ext = mp.kind === 'video'
+                                  ? (mp.dataUrl.includes('video/webm') ? 'webm' : 'mp4')
+                                  : (mp.dataUrl.includes('image/jpeg') ? 'jpg' : 'png');
+                                if (isNativeAndroid() && mp.dataUrl.startsWith('data:')) {
+                                  const [head, b64] = mp.dataUrl.split(',');
+                                  const mime = head.split(':')[1]?.split(';')[0] || (mp.kind === 'video' ? 'video/mp4' : 'image/png');
+                                  const ok = saveNativeMediaToGallery(b64, mime, `${safeName}.${ext}`);
+                                  if (!ok) downloadDataUrl(mp.dataUrl, `${safeName}.${ext}`);
+                                } else {
+                                  downloadDataUrl(mp.dataUrl, `${safeName}.${ext}`);
+                                }
+                              }}
+                              className="neha-3d-btn-cyan inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold"
+                            >
+                              <Download className="h-3 w-3" />
+                              <span>Save</span>
+                            </button>
+                            {onOpenMediaStudio ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenMediaStudio(msg.mediaPreview!.kind === 'video' ? 'video_gen' : 'image_edit')}
+                                className="neha-3d-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-sky-100"
+                              >
+                                <Wand2 className="h-3 w-3 text-fuchsia-300" />
+                                <span>Open in Studio</span>
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
                       ) : null}
                       <MessageContent
@@ -781,24 +863,71 @@ export function MainAssistantScreen({
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <button
                     type="button"
+                    onClick={() => {
+                      setActiveTool('prompt_write');
+                      setAttachOpen(false);
+                      inputRef.current?.focus();
+                    }}
+                    className="neha-3d-btn-accent flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-bold text-white"
+                  >
+                    <Wand2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Write Prompt</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTool('image_gen');
+                      setAttachOpen(false);
+                      inputRef.current?.focus();
+                    }}
+                    className="neha-3d-btn-cyan flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-bold"
+                  >
+                    <ImageIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Generate Image</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTool('video_gen');
+                      setAttachOpen(false);
+                      inputRef.current?.focus();
+                    }}
+                    className="neha-3d-btn-emerald flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-bold"
+                  >
+                    <Video className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Generate Video</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTool('image_edit');
+                      imageInputRef.current?.click();
+                    }}
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                  >
+                    <Wand2 className="h-4 w-4 shrink-0 text-amber-300" />
+                    <span className="truncate">Edit Photo</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => imageInputRef.current?.click()}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <ImageIcon className="h-4 w-4 shrink-0 text-fuchsia-300" />
-                    <span className="truncate">Photo / Image</span>
+                    <span className="truncate">Analyse Photo</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => videoInputRef.current?.click()}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Video className="h-4 w-4 shrink-0 text-rose-300" />
-                    <span className="truncate">Video Analysis</span>
+                    <span className="truncate">Analyse Video</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => docInputRef.current?.click()}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <FileText className="h-4 w-4 shrink-0 text-cyan-300" />
                     <span className="truncate">PDF / Audio / File</span>
@@ -809,7 +938,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       onOpenCamera();
                     }}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Camera className="h-4 w-4 shrink-0 text-pink-300" />
                     <span className="truncate">Live Camera</span>
@@ -820,7 +949,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       onTakeScreenshot();
                     }}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <MonitorDown className="h-4 w-4 shrink-0 text-amber-300" />
                     <span className="truncate">Screenshot</span>
@@ -832,7 +961,7 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       inputRef.current?.focus();
                     }}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <Code2 className="h-4 w-4 shrink-0 text-emerald-300" />
                     <span className="truncate">Write &amp; Run Code</span>
@@ -844,11 +973,24 @@ export function MainAssistantScreen({
                       setAttachOpen(false);
                       inputRef.current?.focus();
                     }}
-                    className="neha-3d-btn flex min-h-[46px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100 sm:col-span-3"
+                    className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-sky-100"
                   >
                     <BookOpen className="h-4 w-4 shrink-0 text-violet-300" />
-                    <span className="truncate">Study, Math, Translation &amp; Research Helper</span>
+                    <span className="truncate">Study Helper</span>
                   </button>
+                  {onOpenMediaStudio ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachOpen(false);
+                        onOpenMediaStudio('image_gen');
+                      }}
+                      className="neha-3d-btn flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-fuchsia-200"
+                    >
+                      <ImageIcon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Full Studio</span>
+                    </button>
+                  ) : null}
                 </div>
                 {attachError ? (
                   <p className="mt-2.5 text-xs text-rose-300">{attachError}</p>
@@ -893,6 +1035,34 @@ export function MainAssistantScreen({
               </div>
             ) : null}
 
+            {/* Active inline media tool mode chip */}
+            {activeTool ? (
+              <div className="neha-3d-card mx-3 mb-1.5 flex items-center justify-between gap-2 rounded-xl border-fuchsia-400/40 px-3 py-1.5 text-xs text-fuchsia-200">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Wand2 className="h-3.5 w-3.5 text-cyan-300" />
+                  <span>
+                    {activeTool === 'prompt_write'
+                      ? 'Prompt Writer Mode'
+                      : activeTool === 'image_gen'
+                      ? 'Image Generator Mode'
+                      : activeTool === 'video_gen'
+                      ? 'Video Generator Mode'
+                      : activeTool === 'video_edit'
+                      ? 'Video Editor Mode'
+                      : 'Photo Editor Mode'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool(null)}
+                  aria-label="Cancel tool mode"
+                  className="neha-3d-btn inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-300 hover:text-rose-300"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+
             {/* Clean inline text input with Attach (+) trigger */}
             <form
               onSubmit={handleSubmit}
@@ -902,7 +1072,7 @@ export function MainAssistantScreen({
                 type="button"
                 onClick={() => setAttachOpen((v) => !v)}
                 aria-label="Add attachment or tool"
-                title="Attach photo, PDF, doc, or tools"
+                title="Write Prompt, Generate Image/Video, Edit, or Analyse"
                 className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   attachOpen ? 'neha-3d-btn-accent' : 'neha-3d-btn text-sky-200 hover:text-white'
                 }`}
@@ -914,7 +1084,17 @@ export function MainAssistantScreen({
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Type a message or ask Neha…"
+                placeholder={
+                  activeTool === 'prompt_write'
+                    ? 'Write idea to turn into a detailed prompt…'
+                    : activeTool === 'image_gen'
+                    ? 'Describe the image/poster to generate…'
+                    : activeTool === 'video_gen'
+                    ? 'Describe the video/storyboard to create…'
+                    : activeTool === 'image_edit'
+                    ? 'How should I edit this photo? (e.g. cinematic, bright, B&W)…'
+                    : 'Type, generate image/video, write prompt, or attach…'
+                }
                 aria-label="Message Neha"
                 className="neha-3d-inset min-h-[40px] flex-1 rounded-xl px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
               />

@@ -1,19 +1,41 @@
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
-export type AppScreen = 'login' | 'profile' | 'main' | 'settings';
+export type AppScreen =
+  | 'login'
+  | 'profile'
+  | 'main'
+  | 'settings'
+  | 'media_studio'
+  | 'local_llms'
+  | 'chat_screen'
+  | 'topic_explain';
+
+export type MediaStudioSection = 'image_gen' | 'image_edit' | 'video_gen' | 'video_edit' | 'library';
 
 export type SettingsTab =
   | 'general'
+  | 'local_llms'
+  | 'chat'
+  | 'topic_explain'
   | 'voice'
   | 'guard'
   | 'alarms'
   | 'device'
   | 'studio'
+  | 'media'
+  | 'avatar'
+  | 'offline'
   | 'memory'
   | 'profile'
+  | 'theme'
+  | 'issues'
   | 'android';
 
 export type AuthMethod = 'google_local' | 'guest';
+
+export type AiOperatingMode = 'hybrid' | 'online' | 'offline';
+
+export type VoiceIdentityPolicy = 'authorized_only' | 'multi_authorized';
 
 export interface UserProfile {
   name: string;
@@ -38,7 +60,13 @@ export interface TranscriptMessage {
   timestamp: string;
   streaming?: boolean;
   attachmentName?: string;
+  speakerName?: string;
   actionLink?: ActionLink;
+  mediaPreview?: {
+    kind: 'image' | 'video';
+    dataUrl: string;
+    title: string;
+  };
 }
 
 export interface MemoryItem {
@@ -58,6 +86,7 @@ export interface ReminderItem {
 
 export interface VoiceSettings {
   language: string; // e.g. 'auto', 'en-IN', 'en-US', 'hi-IN', 'as-IN'
+  offlineLanguage?: string; // separate offline preference
   voiceURI: string;
   speechRate: number;
   speechPitch: number;
@@ -86,6 +115,7 @@ export type NehaActionType =
   | 'gesture_action'
   | 'open_url'
   | 'open_settings'
+  | 'open_media_studio'
   | 'open_camera'
   | 'take_screenshot'
   | 'flashlight'
@@ -127,6 +157,7 @@ export interface NehaAction {
   url?: string;
   label?: string;
   tab?: SettingsTab;
+  section?: MediaStudioSection;
 }
 
 export interface DeviceHealthSnapshot {
@@ -189,7 +220,91 @@ export interface OwnerVoiceProfile {
   avgPitchHz: number;
   spectralCentroid: number;
   zcr: number;
-  bands: number[]; // 8 normalized energy bands
+  bands: number[]; // 20 fine log-spaced bands (v2) or legacy 8 bands (v1)
+  rolloff85Hz?: number;
+  flatness?: number;
+  pitchStdHz?: number;
+  version?: number;
+  sampleDurationSec?: number;
+  samplesCount?: number;
+}
+
+export interface AuthorizedVoiceProfile extends OwnerVoiceProfile {
+  id: string;
+  name: string;
+  role: 'owner' | 'family' | 'authorized';
+  enabled: boolean;
+  lastMatchedAt?: string;
+  qualityScore?: number; // 0..100
+}
+
+export interface VoiceMatchResult {
+  matchedProfile: AuthorizedVoiceProfile | null;
+  confidence: number; // 0..1
+  status: 'authorized' | 'uncertain' | 'unknown';
+  audioQuality: 'good' | 'fair' | 'poor';
+  reason: string;
+}
+
+export type MediaLibraryCategory =
+  | 'generated_image'
+  | 'edited_image'
+  | 'generated_video'
+  | 'edited_video'
+  | 'imported'
+  | 'prompt';
+
+export interface MediaLibraryItem {
+  id: string;
+  title: string;
+  category: MediaLibraryCategory;
+  mimeType: string;
+  dataUrl: string; // image/video data URL or text prompt
+  originalDataUrl?: string; // for before/after comparison in image viewer
+  prompt?: string;
+  notes?: string;
+  provider: string;
+  createdAt: number;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  sizeBytes?: number;
+}
+
+export type AvatarMediaKind = 'default' | 'image' | 'video' | 'model3d';
+
+export interface CustomAvatarConfig {
+  kind: AvatarMediaKind;
+  id?: string;
+  dataUrl?: string; // object URL or data URL for images/videos/GLB
+  blob?: Blob;      // stored natively in IndexedDB so huge videos/GLBs work smoothly
+  mimeType?: string;
+  name?: string;
+  sizeBytes?: number;
+  updatedAt?: number;
+}
+
+export interface AvatarLibraryItem {
+  id: string;
+  kind: Exclude<AvatarMediaKind, 'default'>;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  blob: Blob;
+  createdAt: number;
+}
+
+export interface OfflineAiModelSpec {
+  id: string;
+  category: string;
+  name: string;
+  version: string;
+  engineType: 'built_in_local';
+  sizeLabel: string;
+  ramRequired: string;
+  languages: string;
+  capabilities: string;
+  status: 'ready';
 }
 
 export interface AndroidSourceFile {

@@ -1,0 +1,936 @@
+NEHA AI — ADVANCED LOCAL LLM MANAGER + CHATGPT-STYLE CHAT + AI TOPIC EXPLAIN VIDEO
+
+COMPLETE MASTER IMPLEMENTATION PROMPT FOR EXISTING ANDROID PROJECT
+
+Act as a senior Android Java developer, AI infrastructure engineer, local LLM specialist, multimodal AI engineer, video-generation engineer, and professional UI/UX designer.
+
+I want you to upgrade my EXISTING NEHA AI Android application by implementing three major independent systems:
+
+1. LOCAL LLMs — Complete Offline AI Model Management System
+2. NEHA CHAT — Dedicated ChatGPT-style AI Chat Interface
+3. TOPIC EXPLAIN (VIDEO) — AI-generated Educational Video and Interactive Explanation System
+
+This is a real software implementation task.
+
+Do not give me only an architecture, tutorial, proposal, mockup, or demonstration. Inspect the existing source code and implement the features directly in the existing NEHA AI project.
+
+---
+
+PART 1 — CRITICAL PROJECT RULES
+
+These requirements are mandatory:
+
+1. Upgrade the existing NEHA AI application. Do not create a new application.
+2. Preserve the existing application name, package name, application identity, and project configuration.
+3. Do not delete existing features.
+4. Do not replace existing working features unnecessarily.
+5. Preserve existing Gemini integration, voice assistant, avatar, login, settings, memory, accessibility, media generation, and other existing modules.
+6. Use Native Android Java only.
+7. Do not use Kotlin, Flutter, React Native, HTML, CSS, JavaScript, or Three.js.
+8. First inspect the existing project and create a complete backup.
+9. Implement new features using the existing project architecture wherever possible.
+10. Use real inference engines, actual model files, real APIs, and functional Android components.
+11. Do not create fake model names, fake download progress, fake AI responses, or simulated model installations.
+12. Do not mark a feature complete until it has been tested.
+
+The three new systems must have separate interfaces and settings.
+
+PART 2 — LOCAL LLMs: COMPLETE OFFLINE AI MODEL MANAGER
+
+Add a separate option inside NEHA AI Settings:
+
+LOCAL LLMs
+
+This must open a dedicated professional Local AI Model Manager interface.
+
+This interface must contain all installed, available, downloading, and installable offline AI models.
+
+The system should support multiple independent AI model categories.
+
+2.1 MODEL CATEGORIES
+
+Create the following categories:
+
+1. General Conversation Models
+2. Hindi Language Models
+3. English Language Models
+4. Assamese Language Models
+5. Bengali Language Models
+6. Multilingual Models
+7. Coding and Programming Models
+8. Mathematics Models
+9. Logical Reasoning Models
+10. Advanced Reasoning Models
+11. Writing and Content Creation Models
+12. Translation Models
+13. Document Understanding Models
+14. Summarization Models
+15. Personal Assistant Models
+16. Educational and Learning Models
+17. Science and Technology Models
+18. Lightweight Models
+19. Vision and Image Understanding Models
+20. Audio and Speech Understanding Models, where locally supported.
+
+Each category must have its own dedicated section.
+
+Every category must show:
+
+- Category name.
+- Available models.
+- Model name.
+- Model version.
+- Model developer.
+- Model size.
+- Parameter count.
+- Quantization.
+- Supported languages.
+- Supported capabilities.
+- Minimum RAM requirement.
+- Recommended RAM.
+- Required storage.
+- Supported inference engine.
+- Compatibility status.
+- Download size.
+- Installation status.
+
+Do not list a model as compatible until its actual model format, inference engine, device requirements, and license have been checked.
+
+2.2 TWO PREINSTALLED MODELS PER CATEGORY
+
+My requirement is that NEHA AI should have two actual offline local models available from the beginning in every model category.
+
+For every category:
+
+- Model 1: Preinstalled and ready to use.
+- Model 2: Preinstalled and ready to use.
+
+Both must be genuine, downloadable model weights or genuinely bundled model assets that can execute locally.
+
+They must not be fake model names, remote API placeholders, empty files, or model descriptions without weights.
+
+If a single model legitimately supports multiple categories, it may be listed in those categories, but do not count the same model as two different models within one category.
+
+IMPORTANT STORAGE AND DEVICE RULE
+
+Before bundling models, calculate the actual total installation size.
+
+Do not put enormous model weights inside the APK if doing so makes the application impractical to install.
+
+Use a reliable first-run provisioning system:
+
+- Include genuinely bundled lightweight models when technically feasible.
+- Provide an initial model setup that downloads the remaining required model weights directly into NEHA AI's private model storage.
+- Show each category's initial model provisioning status.
+- Do not falsely label a model as preinstalled before its weights have been downloaded, verified, installed, and tested.
+
+The goal is that the user gets two genuinely usable offline models per category after the initial setup is complete.
+
+If the Android device cannot run a requested model, clearly identify the limitation instead of pretending that it works.
+
+2.3 MODEL DISCOVERY AND COMPLETE CATALOG
+
+Create a dynamic model catalog.
+
+Use official model repositories and GitHub repositories, including Hugging Face repositories where appropriate.
+
+Support direct integration with public model repositories and official model download sources.
+
+Discover real models using:
+
+- Model repository metadata.
+- Model version information.
+- Model file manifests.
+- License information.
+- Model formats.
+- Quantization information.
+- Download availability.
+- Required runtime information.
+
+The catalog should be expandable as new compatible models become available.
+
+Do not claim that the catalog contains every model on the internet.
+
+Show the actual source repository and license for every model.
+
+2.4 IN-APP MODEL DOWNLOAD
+
+Every model that is not installed must have an:
+
+INSTALL button.
+
+When the user clicks INSTALL:
+
+1. NEHA connects to the appropriate model repository.
+2. NEHA retrieves the actual model files.
+3. The model download starts inside NEHA AI.
+4. The user remains inside NEHA's model manager interface.
+5. Show real-time download progress.
+6. Show downloaded size and total size.
+7. Show download speed.
+8. Show estimated remaining time when available.
+9. Allow pause and resume when the download source supports it.
+10. Allow cancellation.
+11. Verify file integrity using published checksums or other trustworthy verification methods.
+12. Check available storage.
+13. Install the model into NEHA's private model directory.
+14. Register the model in the model database.
+15. Validate model loading using the actual inference runtime.
+16. Run a small inference test.
+17. Only after successful installation, replace INSTALL with USE.
+
+The downloaded model must remain available offline.
+
+The user must not need to manually download model files using a browser or external downloader.
+
+Do not use a fake progress bar.
+
+Use resumable HTTP downloads where supported, safe temporary files, atomic installation, checksum verification, and recovery after application closure.
+
+2.5 INSTALLATION STATES
+
+Each model must have a clear state:
+
+- AVAILABLE
+- DOWNLOADING
+- PAUSED
+- VERIFYING
+- INSTALLING
+- INSTALLED
+- LOADING
+- RUNNING
+- FAILED
+- UPDATE AVAILABLE
+
+Button behavior:
+
+AVAILABLE → INSTALL
+
+DOWNLOADING → PAUSE / CANCEL
+
+PAUSED → RESUME / CANCEL
+
+INSTALLED → USE
+
+RUNNING → MANAGE / UNLOAD
+
+FAILED → RETRY / DETAILS
+
+After installation, the INSTALL button must change to USE automatically.
+
+When the user clicks USE, NEHA must load and actually use that local model.
+
+2.6 MULTIPLE LOCAL MODELS AT THE SAME TIME
+
+This is a critical feature.
+
+NEHA AI must support using multiple local models simultaneously.
+
+Do not restrict the user to only one selected model.
+
+Example:
+
+- General conversation model handles conversation.
+- Coding model handles programming.
+- Hindi model handles Hindi responses.
+- Reasoning model handles logical problems.
+- Translation model handles translation.
+- Document model handles uploaded documents.
+
+The user can activate multiple models together.
+
+Create a separate:
+
+ACTIVE MODELS
+
+interface showing:
+
+- Active model names.
+- Their categories.
+- Loaded/unloaded status.
+- Memory usage.
+- CPU usage where available.
+- Model task.
+- Current inference status.
+- Load time.
+- Unload button.
+- Priority settings.
+
+MODEL ROUTING
+
+Implement a genuine task-routing engine.
+
+When the user sends a request, NEHA should identify the task and route it to the most suitable active local model.
+
+Example:
+
+User: "Python ka code likho."
+
+NEHA routes the request to an active coding model.
+
+User: "Is paragraph ka Hindi mein translation karo."
+
+NEHA routes it to a translation-capable model.
+
+User: "Is mathematics problem ko solve karo."
+
+NEHA routes it to an appropriate mathematics or reasoning model.
+
+If multiple models are active, NEHA may use more than one model for the same task where beneficial.
+
+Implement optional sequential and parallel model execution.
+
+For parallel execution:
+
+- Use independent inference sessions.
+- Control concurrency.
+- Prevent memory exhaustion.
+- Collect model outputs.
+- Optionally compare results.
+- Provide a combined answer.
+
+Do not claim true simultaneous inference if the runtime or device only supports sequential execution.
+
+When device memory is insufficient, automatically unload or pause lower-priority models and explain the change.
+
+The user must be able to manually select which models are active.
+
+2.7 MODEL RUNTIME ENGINE
+
+Integrate genuine Android-compatible local inference engines.
+
+Evaluate supported runtimes such as:
+
+- llama.cpp through an Android-compatible native integration.
+- MLC LLM where compatible.
+- MediaPipe LLM Inference where supported.
+- LiteRT or TensorFlow Lite for compatible specialized models.
+- Other officially supported Android-compatible runtimes.
+
+Choose engines based on actual model compatibility.
+
+Do not assume every model format works in every engine.
+
+Support model formats such as GGUF or other formats only when the selected runtime genuinely supports them.
+
+Implement:
+
+- Model loading.
+- Token generation.
+- Streaming output.
+- Stop generation.
+- Context management.
+- Conversation history.
+- Inference cancellation.
+- Memory monitoring.
+- Error recovery.
+- Model unloading.
+
+Use JNI/native integration only where necessary and compatible with the existing Java Android project.
+
+PART 3 — SEPARATE CHAT INTERFACE
+
+Add a new option inside NEHA AI Settings:
+
+CHAT
+
+This opens a dedicated ChatGPT-style chat interface.
+
+Do not merge this interface with the existing main voice assistant screen.
+
+Create an independent chat experience.
+
+3.1 CHAT INTERFACE DESIGN
+
+The chat screen must have:
+
+- New Chat button.
+- Conversation history.
+- Chat title.
+- Message bubbles.
+- User messages.
+- NEHA AI responses.
+- Message timestamps.
+- Streaming responses.
+- Scroll-to-latest behavior.
+- Stop generating button.
+- Regenerate response button.
+- Copy message button.
+- Share response button.
+- Delete conversation.
+- Rename conversation.
+- Search chat history.
+
+The interface should be polished, modern, responsive, and easy to use on Android phones.
+
+Use an original NEHA AI design inspired by familiar modern AI chat applications.
+
+Do not copy proprietary source code, logos, or assets.
+
+3.2 MESSAGE COMPOSER
+
+At the bottom of the chat screen, implement a functional message input bar.
+
+Include:
+
+- Plus (+) button.
+- Text input field.
+- Voice input button.
+- Send button.
+- Attachment support.
+- Image selection.
+- Document selection.
+- Camera capture where supported.
+- Recording controls where supported.
+
+The plus button must open an attachment/action menu.
+
+The send button must send the actual message.
+
+The voice button must start and stop supported voice input.
+
+Show the user's live voice transcription before sending where appropriate.
+
+3.3 CHATGPT-STYLE VOICE CONVERSATION
+
+Implement voice interaction with:
+
+- Microphone permission handling.
+- Speech recognition.
+- Live transcript.
+- Natural response generation.
+- Text-to-speech.
+- Play and stop speech.
+- Conversation continuation.
+- Interrupt response.
+- Language selection.
+
+Support existing NEHA voice services wherever compatible.
+
+Do not break the existing main START/STOP voice assistant.
+
+3.4 MODEL SELECTION IN CHAT
+
+Add a model selection control inside the chat interface.
+
+The user should be able to select:
+
+- Gemini online.
+- Other configured online providers.
+- Local general model.
+- Local Hindi model.
+- Local coding model.
+- Local reasoning model.
+- Local translation model.
+- Any other installed local model.
+- Automatic model selection.
+- Multi-model mode.
+
+Only show providers and models that are actually configured and available.
+
+If the user selects a local model while offline, the chat must use the local model without requiring an internet connection.
+
+Show which model generated each response.
+
+3.5 NEW CHAT AND CHAT HISTORY
+
+Implement a fully functional New Chat feature.
+
+When the user taps New Chat:
+
+- Start a separate conversation.
+- Generate a unique conversation ID.
+- Keep the old conversation saved.
+- Allow returning to previous conversations.
+
+Store:
+
+- Conversation title.
+- Messages.
+- Timestamps.
+- Attachments.
+- Selected model.
+- Model response metadata.
+
+Use a reliable local database.
+
+Provide conversation deletion and data export.
+
+3.6 MULTIMODAL CHAT
+
+Integrate compatible existing NEHA media capabilities.
+
+Allow users to:
+
+- Ask questions about supported images.
+- Attach documents.
+- Ask questions about documents.
+- Request summaries.
+- Request translations.
+- Generate images through the existing image-generation system.
+- Request video generation through the existing video-generation system.
+- Receive formatted code.
+- Copy code.
+- Save code.
+- Export code.
+- View generated images and videos.
+
+Do not claim that a text-only local model can understand images or videos unless an appropriate vision or multimodal model is installed and used.
+
+PART 4 — TOPIC EXPLAIN (VIDEO)
+
+Add another separate option inside NEHA AI Settings:
+
+TOPIC EXPLAIN (VIDEO)
+
+This is an independent educational AI system.
+
+Its purpose is to teach the user any supported topic using generated or assembled explanatory videos, spoken narration, visual examples, diagrams, and interactive questions.
+
+The system must be designed as an AI teacher that explains topics step by step.
+
+4.1 TOPIC INPUT
+
+The interface must include:
+
+- Topic input box.
+- Voice topic input.
+- Start Explanation button.
+- NEHA Conversation button.
+- Language selection.
+- Explanation level.
+- Video quality options where supported.
+- Video playback area.
+- Explanation transcript.
+- Questions and doubts section.
+
+The user may enter any subject.
+
+Examples:
+
+- Science.
+- Physics.
+- Chemistry.
+- Mathematics.
+- Biology.
+- Computer science.
+- Artificial intelligence.
+- Programming.
+- History.
+- Geography.
+- Space.
+- Technology.
+- Engineering.
+- Languages.
+- General knowledge.
+- School and college subjects.
+- Everyday concepts.
+
+Support Hindi, English, Assamese, Bengali, and other languages supported by the selected AI system.
+
+4.2 AUTOMATIC TOPIC ANALYSIS
+
+When the user enters a topic, NEHA must:
+
+1. Understand the topic.
+2. Identify the user's requested language.
+3. Determine the appropriate explanation level.
+4. Break the topic into smaller lessons.
+5. Create a lesson outline.
+6. Identify important concepts.
+7. Prepare examples.
+8. Prepare visual explanations.
+9. Generate a narration script.
+10. Create the video scenes.
+11. Produce the actual video or a supported assembled educational presentation.
+12. Synchronize narration and visuals.
+13. Prepare questions to check understanding.
+
+Do not start generating an expensive long video without presenting a clear outline and asking for confirmation when necessary.
+
+4.3 AUTOMATIC EDUCATIONAL VIDEO CREATION
+
+NEHA must create topic-specific educational videos.
+
+The video must be relevant to the requested topic.
+
+Depending on available providers and tools, create videos using:
+
+- AI-generated video scenes.
+- AI-generated illustrations.
+- Educational diagrams.
+- Animated diagrams.
+- Charts.
+- Labels.
+- Captions.
+- Step-by-step visual demonstrations.
+- Images.
+- Transitions.
+- Narration.
+
+The video should not consist only of unrelated stock footage.
+
+Generate scenes based on the actual explanation script.
+
+Where full generative video is unavailable, assemble a genuine educational video using generated visuals, diagrams, captions, and narration through an Android-supported media pipeline.
+
+Clearly distinguish AI-generated video from assembled educational video.
+
+4.4 NEHA'S SPOKEN EXPLANATION
+
+NEHA must explain the topic while the video plays.
+
+Requirements:
+
+- Natural-sounding voice.
+- Appropriate speaking speed.
+- Clear pronunciation.
+- Language-aware narration.
+- Synchronization with the video.
+- Important words displayed as captions.
+- Highlight important visual elements.
+- Pause and resume.
+- Replay explanation.
+- Change narration speed where supported.
+
+The user should be able to watch the video and listen to NEHA simultaneously.
+
+4.5 INTERACTIVE DOUBT SYSTEM
+
+This is one of the most important requirements.
+
+During the explanation, NEHA must periodically ask the user whether the topic is understood.
+
+Example:
+
+NEHA: "Ab tak humne samjha ki artificial intelligence data se patterns seekhti hai. Kya yeh part samajh aaya, ya tumhe koi doubt hai?"
+
+Show two actions:
+
+- YES, UNDERSTOOD
+- I HAVE A DOUBT
+
+If the user selects I HAVE A DOUBT:
+
+1. Pause the video.
+2. Allow the user to speak or type the doubt.
+3. Understand the exact question.
+4. Explain it in simpler language.
+5. Generate a relevant visual example where useful.
+6. Answer follow-up questions.
+7. Ask whether the doubt is cleared.
+8. Resume the lesson from the correct point when the user is ready.
+
+NEHA must not simply repeat the same explanation.
+
+It should adapt the explanation based on the user's difficulty.
+
+4.6 TALK WITH NEHA
+
+Add a dedicated button:
+
+TALK WITH NEHA
+
+When pressed, enter an interactive educational conversation.
+
+The user can ask:
+
+- What does this mean?
+- Explain this again.
+- Give me an example.
+- Explain it in Hindi.
+- Explain it in simpler language.
+- Show a diagram.
+- Give me a practical example.
+- Ask me a question.
+- Test my understanding.
+
+NEHA should remember the current lesson context while the conversation is active.
+
+The user must be able to return to the video without losing lesson progress.
+
+4.7 ADAPTIVE TEACHING
+
+Create three explanation levels:
+
+- Beginner.
+- Intermediate.
+- Advanced.
+
+NEHA should adapt:
+
+- Vocabulary.
+- Explanation speed.
+- Example complexity.
+- Visual detail.
+- Number of steps.
+- Question difficulty.
+
+At the end of the lesson, generate:
+
+- Summary.
+- Key points.
+- Important definitions.
+- Practical examples.
+- Short quiz.
+- Follow-up learning suggestions.
+
+The user can request another explanation at any time.
+
+4.8 VIDEO CONTROLS
+
+The Topic Explain video player must support:
+
+- Play.
+- Pause.
+- Resume.
+- Restart.
+- Seek.
+- Full screen.
+- Playback speed.
+- Subtitles.
+- Language selection where available.
+- Transcript.
+- Save lesson.
+- Resume previous lesson.
+
+When a doubt is asked, pause at the relevant lesson point and restore the previous playback position after the doubt is resolved.
+
+4.9 TOPIC EXPLAIN PROVIDER ARCHITECTURE
+
+Use actual connected AI capabilities.
+
+Possible components:
+
+- Existing Gemini integration for topic understanding and narration scripts.
+- Compatible image-generation provider for educational illustrations.
+- Compatible video-generation provider for generated video scenes.
+- Android-supported media processing for assembling scenes, captions, audio, and transitions.
+- Existing NEHA text-to-speech services or compatible voice providers.
+
+Use the provider that actually supports the requested operation.
+
+Do not assume that one API can perform every step.
+
+Do not generate fake video links or simulated video previews.
+
+If a provider is unavailable, use a genuinely working alternative and clearly disclose the difference.
+
+PART 5 — SETTINGS ORGANIZATION
+
+Add these separate settings entries:
+
+1. LOCAL LLMs
+2. CHAT
+3. TOPIC EXPLAIN (VIDEO)
+
+Each option must open its own complete interface.
+
+Do not merge the three interfaces.
+
+The LOCAL LLMs section manages offline models.
+
+The CHAT section manages conversations.
+
+The TOPIC EXPLAIN section manages educational lessons and video explanations.
+
+Add appropriate individual settings for:
+
+LOCAL LLMs:
+
+- Model catalog.
+- Installed models.
+- Active models.
+- Download manager.
+- Runtime settings.
+- Storage usage.
+- RAM management.
+- Model routing.
+- Model updates.
+
+CHAT:
+
+- Default provider.
+- Default model.
+- Voice settings.
+- Chat history.
+- Conversation settings.
+- Export and privacy.
+
+TOPIC EXPLAIN:
+
+- Default language.
+- Explanation level.
+- Narration voice.
+- Video quality.
+- Lesson history.
+- Subtitle settings.
+- Generation provider.
+- Storage settings.
+
+PART 6 — DEVICE PERFORMANCE AND RESOURCE MANAGEMENT
+
+NEHA must work reliably on Android devices with different hardware capabilities.
+
+Implement:
+
+- RAM detection.
+- Available storage detection.
+- CPU capability checks.
+- GPU acceleration detection where supported.
+- Model compatibility checks.
+- Context-length management.
+- Model memory management.
+- Lazy loading.
+- Model unloading.
+- Inference cancellation.
+- Background task management.
+- Thermal awareness where available.
+
+Do not load every installed model into RAM automatically.
+
+The user can install many models while NEHA loads only the models required for current tasks.
+
+When multiple models are requested simultaneously, estimate resource requirements first.
+
+If there is insufficient RAM:
+
+- Warn the user.
+- Suggest a lighter quantization.
+- Use sequential inference.
+- Unload unused models.
+- Offer a compatible alternative.
+
+Never crash the application because of model loading.
+
+PART 7 — DATA AND DOWNLOAD SECURITY
+
+- Store model weights in NEHA's private application storage.
+- Use official repositories and trustworthy download sources.
+- Verify checksums where available.
+- Validate repository metadata.
+- Check licenses.
+- Reject corrupted or incompatible files.
+- Protect downloaded model manifests.
+- Prevent unsafe file extraction.
+- Avoid executing downloaded native code without a trusted, verified installation process.
+- Keep model API credentials secure.
+- Provide a model deletion feature.
+- Do not delete user models without confirmation.
+
+Respect model licenses and redistribution restrictions.
+
+PART 8 — IMPLEMENTATION REQUIREMENTS
+
+Use actual Android Java components.
+
+Use appropriate technologies, libraries, and services such as:
+
+- Android Java.
+- AndroidX.
+- Room database.
+- WorkManager.
+- Media3.
+- Android SpeechRecognizer where supported.
+- Android TextToSpeech.
+- OkHttp or another suitable HTTP client.
+- JNI where necessary for native inference engines.
+- Compatible local inference runtimes.
+
+Choose compatible dependency versions based on the existing project and Android SDK.
+
+Do not blindly add unnecessary libraries.
+
+All API keys and model credentials must be protected.
+
+PART 9 — TESTING REQUIREMENTS
+
+Test every new system.
+
+LOCAL LLM TESTS
+
+- Model catalog loads.
+- Model metadata is accurate.
+- Model installation works.
+- Downloads happen inside NEHA.
+- Download can resume where supported.
+- Integrity verification works.
+- Model installation works.
+- Offline inference works after installation.
+- USE button works.
+- Multiple model selection works.
+- Multiple model inference works where supported.
+- Resource management works.
+- Model unloading works.
+- Model errors are recoverable.
+
+CHAT TESTS
+
+- New Chat works.
+- Old conversations remain saved.
+- Messages are sent.
+- Streaming responses work.
+- Stop generation works.
+- Copy works.
+- Voice input works.
+- Text-to-speech works.
+- Model switching works.
+- Offline local model chat works.
+- Attachments work where supported.
+
+TOPIC EXPLAIN TESTS
+
+- Topic input works.
+- Topic analysis works.
+- Lesson outline works.
+- Video generation or assembly works.
+- Narration works.
+- Captions work.
+- Playback works.
+- Doubt detection works.
+- Video pauses for questions.
+- Doubt explanation works.
+- Lesson resumes correctly.
+- Lesson history works.
+
+REGRESSION TESTS
+
+Verify that every original NEHA AI feature still works after the upgrade.
+
+Do not break existing Gemini integration, existing voice features, existing avatar, existing login, existing settings, existing memory, or other working modules.
+
+ 
+
+FINAL INSTRUCTIONS
+
+Start by inspecting the existing NEHA AI source code and creating a backup.
+
+Then provide a factual audit report.
+
+After the audit, implement the requested features directly in the existing project.
+
+For every phase, report:
+
+- Files created.
+- Files modified.
+- Dependencies added.
+- Actual model names.
+- Actual model download sizes.
+- Model repository sources.
+- Model licenses.
+- Supported inference runtimes.
+- Actual API integrations.
+- Permissions required.
+- Tests performed.
+- Test results.
+- Remaining limitations.
+
+If a feature cannot be implemented exactly because of an Android, API, licensing, hardware, or provider limitation, explain the precise reason and implement the closest real, working alternative.
+
+Do not replace real implementation with placeholders.
+
+Do not return only sample Java code.
+
+Do not stop at UI design.
+
+I WANT A REAL, FULLY FUNCTIONAL UPGRADE OF MY EXISTING NEHA AI APPLICATION.                                                                           Complete this upgrade in Neha without remove existing Neha .

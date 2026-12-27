@@ -3,6 +3,7 @@ import type {
   MemoryItem,
   NehaAction,
   NehaTone,
+  OfflineAiModelSpec,
   UserProfile,
   WeatherSnapshot,
 } from '../types';
@@ -634,4 +635,237 @@ export function runOfflineBrain(
     tone: 'normal',
     offlineCapabilityWarning: true,
   };
+}
+
+export const OFFLINE_AI_MODELS: OfflineAiModelSpec[] = [
+  {
+    id: 'general',
+    category: 'General Conversation AI',
+    name: 'NEHA Local Chat Engine',
+    version: '2.0',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<32 MB',
+    languages: 'English, Hinglish, Hindi',
+    capabilities: 'Casual chat, emotions, greetings, jokes, memory recall',
+    status: 'ready',
+  },
+  {
+    id: 'hindi',
+    category: 'Hindi AI Model',
+    name: 'NEHA Hindi Specialist',
+    version: '2.0',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<32 MB',
+    languages: 'Hindi, Hinglish',
+    capabilities: 'Hindi conversation, GK, commands, basic Q&A',
+    status: 'ready',
+  },
+  {
+    id: 'english',
+    category: 'English AI Model',
+    name: 'NEHA English Specialist',
+    version: '2.0',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<32 MB',
+    languages: 'English',
+    capabilities: 'English Q&A, knowledge lookup, friendly chat',
+    status: 'ready',
+  },
+  {
+    id: 'coding',
+    category: 'Coding AI Model',
+    name: 'NEHA Code Snippet Helper',
+    version: '1.5',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<32 MB',
+    languages: 'Java, JS, HTML, Python, SQL',
+    capabilities: 'Starter templates, syntax reference, CS concepts',
+    status: 'ready',
+  },
+  {
+    id: 'writing',
+    category: 'Writing AI Model',
+    name: 'NEHA Writing Templates',
+    version: '1.4',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<24 MB',
+    languages: 'English, Hinglish',
+    capabilities: 'Email, leave letter, bio & caption starter templates',
+    status: 'ready',
+  },
+  {
+    id: 'translation',
+    category: 'Translation AI Model',
+    name: 'NEHA Phrase Translator',
+    version: '1.4',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<24 MB',
+    languages: 'Hindi ↔ English',
+    capabilities: 'Common everyday phrase & greeting translation offline',
+    status: 'ready',
+  },
+  {
+    id: 'document',
+    category: 'Document Assistant Model',
+    name: 'NEHA Local Text Analyzer',
+    version: '1.2',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<24 MB',
+    languages: 'Multilingual',
+    capabilities: 'Word count, quick line summary, keyword extraction',
+    status: 'ready',
+  },
+  {
+    id: 'reasoning',
+    category: 'Reasoning & Math Model',
+    name: 'NEHA Math & Unit Solver',
+    version: '2.0',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<16 MB',
+    languages: 'Math / Science',
+    capabilities: 'Safe arithmetic, %, sqrt, unit conversions, formulas',
+    status: 'ready',
+  },
+  {
+    id: 'assistant',
+    category: 'Personal Assistant Model',
+    name: 'NEHA Command Router',
+    version: '2.2',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<1 MB)',
+    ramRequired: '<16 MB',
+    languages: 'English, Hindi, Hinglish, Assamese',
+    capabilities: 'Alarms, reminders, torch, camera, apps, Touch Guard, Media Studio',
+    status: 'ready',
+  },
+  {
+    id: 'emergency',
+    category: 'Lightweight Emergency Engine',
+    name: 'NEHA Safe Core Fallback',
+    version: '1.0',
+    engineType: 'built_in_local',
+    sizeLabel: 'Built-in (<0.5 MB)',
+    ramRequired: '<8 MB',
+    languages: 'English, Hinglish',
+    capabilities: 'Ultra-low RAM deterministic fallback with first-aid & safety basics',
+    status: 'ready',
+  },
+];
+
+const HI_EN_PHRASES: Array<{ hi: string; en: string }> = [
+  { hi: 'namaste', en: 'hello' },
+  { hi: 'kaise ho', en: 'how are you' },
+  { hi: 'main theek hoon', en: 'i am fine' },
+  { hi: 'shukriya', en: 'thank you' },
+  { hi: 'dhanyawad', en: 'thank you' },
+  { hi: 'maaf karna', en: 'sorry' },
+  { hi: 'haan', en: 'yes' },
+  { hi: 'nahi', en: 'no' },
+  { hi: 'paani', en: 'water' },
+  { hi: 'khana', en: 'food' },
+  { hi: 'ghar', en: 'home' },
+  { hi: 'dost', en: 'friend' },
+  { hi: 'pyaar', en: 'love' },
+  { hi: 'shubh prabhat', en: 'good morning' },
+  { hi: 'shubh ratri', en: 'good night' },
+  { hi: 'mera naam', en: 'my name is' },
+  { hi: 'madad karo', en: 'help me' },
+  { hi: 'aapka naam kya hai', en: 'what is your name' },
+];
+
+export function selectOfflineModelId(input: string, manualId = 'auto'): string {
+  if (manualId && manualId !== 'auto') return manualId;
+  const lower = input.toLowerCase();
+  if (/\b(java|python|html|css|javascript|sql|kotlin|code|program|function|loop|class)\b/.test(lower)) return 'coding';
+  if (/\b(translate|anuvad|meaning in|english me kya|hindi me kya)\b/.test(lower)) return 'translation';
+  if (/\b(email|letter|application|essay|story|caption|bio|write a)\b/.test(lower)) return 'writing';
+  if (/\b(summarize|word count|analyze text)\b/.test(lower)) return 'document';
+  if (/[0-9]\s*[+\-*/^%]\s*[0-9]|\b(sqrt|percent|convert|km to|kg to|formula)\b/.test(lower)) return 'reasoning';
+  if (/\b(alarm|reminder|torch|flashlight|camera|open|kholo|settings)\b/.test(lower)) return 'assistant';
+  if (isHinglish(input)) return 'hindi';
+  return 'general';
+}
+
+export function runSpecializedOfflineTask(
+  input: string,
+  modelId: string,
+  ctx: OfflineBrainContext
+): OfflineBrainReply {
+  const chosen = selectOfflineModelId(input, modelId);
+  const lower = input.toLowerCase();
+
+  if (chosen === 'translation') {
+    for (const p of HI_EN_PHRASES) {
+      if (lower.includes(p.hi)) {
+        return {
+          replyText: `Offline Translation: "${p.hi}" → "${p.en}".`,
+          tone: 'normal',
+        };
+      }
+      if (lower.includes(p.en)) {
+        return {
+          replyText: `Offline Translation: "${p.en}" → "${p.hi}".`,
+          tone: 'normal',
+        };
+      }
+    }
+  }
+
+  if (chosen === 'coding') {
+    if (lower.includes('java')) {
+      return {
+        replyText:
+          'Offline Java Starter Template:\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello from NEHA AI Offline Coder!");\n    }\n}\n```',
+        tone: 'normal',
+      };
+    }
+    if (lower.includes('python')) {
+      return {
+        replyText:
+          'Offline Python Starter Template:\n```python\ndef greet(name):\n    return f"Hello {name}, welcome to NEHA AI!"\n\nprint(greet("Friend"))\n```',
+        tone: 'normal',
+      };
+    }
+    if (lower.includes('html')) {
+      return {
+        replyText:
+          'Offline HTML Starter Template:\n```html\n<!doctype html>\n<html>\n<head><title>NEHA Page</title></head>\n<body style="font-family:sans-serif;padding:20px;">\n  <h1>Hello from NEHA AI!</h1>\n  <button onclick="alert(\'Works!\')">Click Me</button>\n</body>\n</html>\n```',
+        tone: 'normal',
+      };
+    }
+    if (lower.includes('sql')) {
+      return {
+        replyText:
+          'Offline SQL Starter Template:\n```sql\nCREATE TABLE notes (\n  id INTEGER PRIMARY KEY,\n  title TEXT NOT NULL,\n  created_at TEXT\n);\nSELECT * FROM notes ORDER BY id DESC;\n```',
+        tone: 'normal',
+      };
+    }
+  }
+
+  if (chosen === 'writing') {
+    if (lower.includes('leave') || lower.includes('application')) {
+      return {
+        replyText:
+          'Subject: Leave Application\n\nRespected Sir/Madam,\nI would like to request leave for [date(s)] due to [reason]. I will ensure all my tasks are completed on time.\n\nThank you,\n[Your Name]',
+        tone: 'normal',
+      };
+    }
+    if (lower.includes('email')) {
+      return {
+        replyText:
+          'Subject: [Short Subject]\n\nHi [Name],\nHope you are doing well. I am writing regarding [topic]. Please let me know your thoughts.\n\nBest regards,\n[Your Name]',
+        tone: 'normal',
+      };
+    }
+  }
+
+  return runOfflineBrain(input, ctx);
 }

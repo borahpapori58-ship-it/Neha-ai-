@@ -1,0 +1,1267 @@
+NEHA AI – FINAL COMPLETE MASTER DEVELOPMENT & UPGRADE PROMPT
+
+ADVANCED ANDROID AI ASSISTANT | MULTIPLE OFFLINE AI MODELS | MULTILINGUAL VOSK | MULTI-SPEAKER VOICE IDENTITY | AUTONOMOUS PHONE CONTROL | MULTIMODAL AI
+
+---
+
+1. YOUR ROLE
+
+Act as a Principal Android Engineer, Senior Native Java Developer, AI Architect, Gemini Integration Engineer, Offline LLM Engineer, Voice Recognition Engineer, Speaker Verification Engineer, Android Accessibility Specialist, Telephony Engineer and Professional UI/UX Developer.
+
+Your task is to upgrade my EXISTING NEHA AI Android application by implementing every feature in this specification.
+
+This is an existing application upgrade, NOT a new application.
+
+My goal is to make NEHA AI an advanced female AI companion and personal Android assistant with genuine online and offline intelligence, voice identity recognition, application control, multimodal generation and autonomous task execution.
+
+2. ABSOLUTE RULE: PRESERVE THE EXISTING NEHA AI
+
+This is the highest-priority requirement.
+
+My existing NEHA AI already contains its own:
+
+- Application identity.
+- Main interface.
+- Gemini integration.
+- API key configuration.
+- NEHA character/avatar.
+- Voice conversation functionality.
+- Start/Stop button.
+- Settings.
+- Existing features and configurations.
+
+DO NOT REMOVE, REPLACE, DELETE OR BREAK ANY EXISTING FUNCTIONALITY.
+
+Mandatory rules:
+
+1. Preserve all existing working source code.
+2. Preserve existing Java classes wherever possible.
+3. Preserve the existing Gemini integration.
+4. Preserve the existing avatar and original image.
+5. Preserve existing UI and navigation.
+6. Preserve existing voice conversation.
+7. Preserve the existing Start/Stop mechanism.
+8. Preserve existing settings.
+9. Preserve existing application package name.
+10. Preserve existing Gradle configuration unless a justified change is required.
+11. Do not migrate the project to Kotlin, Flutter, React Native or another framework.
+12. Do not replace existing functionality with mock implementations.
+
+Before modifying anything:
+
+- Inspect the entire existing project.
+- Audit every existing module.
+- Inspect the AndroidManifest.xml.
+- Inspect Gradle dependencies.
+- Inspect existing voice and wake-word implementation.
+- Inspect existing voice enrollment functionality.
+- Inspect existing avatar assets.
+- Inspect Gemini integration.
+- Inspect existing background services.
+- Inspect existing settings and UI.
+
+Create a backup and an Existing Feature Preservation Report.
+
+Implement new features through additive Java modules and compatible integration.
+
+If an existing file must be modified, preserve its unrelated code.
+
+Run regression tests after every major phase.
+
+3. DEVELOPMENT TECHNOLOGY
+
+Strictly use:
+
+- Native Android Java.
+- Android Studio project structure.
+- Existing Gemini integration.
+- Android Credential Manager for Google authentication.
+- Vosk for offline speech recognition.
+- Compatible local LLM inference engines.
+- Android Accessibility Service.
+- Android VoiceInteractionService where supported.
+- WorkManager.
+- Foreground Services.
+- Android Media3/ExoPlayer.
+- CameraX where appropriate.
+- Room Database.
+- Android Keystore.
+- Compatible 3D rendering technology for GLB avatars.
+
+Do not use HTML, CSS, JavaScript, Three.js or Python.
+
+All application modules must be implemented in Native Java.
+
+4. MULTIPLE PREINSTALLED OFFLINE AI MODELS – MANDATORY
+
+This is a particularly important requirement.
+
+I want NEHA AI to contain multiple separate categories of REAL offline AI models from the beginning.
+
+Do not make the application dependent on the user manually searching for and installing every model.
+
+Include a practical collection of compatible offline models in NEHA AI itself wherever application size, licensing and device compatibility permit.
+
+I want separate offline AI models for separate purposes.
+
+4.1 Offline AI Model Categories
+
+Create these independent categories:
+
+A. General Conversation AI
+
+- Natural conversations.
+- General questions.
+- Friendly conversations.
+- Personal assistant responses.
+- Hindi conversations.
+- English conversations.
+- Multilingual conversations.
+
+B. Hindi AI Model
+
+- Hindi conversation.
+- Hindi question answering.
+- Hindi text understanding.
+- Hindi writing.
+- Hindi summarization.
+- Hindi voice-command interpretation.
+
+C. English AI Model
+
+- English conversation.
+- English writing.
+- English question answering.
+- English summarization.
+- English instructions.
+
+D. Coding AI Model
+
+- Java code.
+- Kotlin code.
+- Python code.
+- JavaScript code.
+- HTML.
+- CSS.
+- PHP.
+- C.
+- C++.
+- SQL.
+- XML.
+- JSON.
+- Debugging.
+- Code explanation.
+- Code improvement.
+
+E. Writing AI Model
+
+- Articles.
+- Emails.
+- Stories.
+- Descriptions.
+- Documentation.
+- Creative writing.
+- Professional writing.
+
+F. Translation AI Model
+
+- Hindi to English.
+- English to Hindi.
+- Other supported language pairs.
+- Text translation.
+- Basic offline translation.
+
+G. Document Assistant Model
+
+- Text extraction from supported local files.
+- Summarization.
+- Question answering over imported documents.
+- Text analysis.
+
+H. Reasoning AI Model
+
+- Logical reasoning.
+- Problem solving.
+- Planning.
+- Step-by-step assistance.
+
+I. Personal Assistant Model
+
+- Command understanding.
+- Task planning.
+- Local phone actions.
+- Reminder interpretation.
+- Application launching.
+
+J. Lightweight Emergency Offline Assistant
+
+A small local model or deterministic assistant engine that can work on devices with limited RAM.
+
+IMPORTANT:
+
+These categories must represent genuine functioning models or clearly identified local engines.
+
+Do not create ten fake models that all point to the same empty file.
+
+Where multiple models cannot be bundled because of storage or hardware limitations, bundle a practical compatible selection and provide a working first-run model download system for the remaining categories.
+
+Do not falsely describe a model as preinstalled when its actual model weights are not included.
+
+4.2 Offline Model Manager
+
+Create a separate Settings interface:
+
+Settings → Offline AI Studio → Model Categories.
+
+Show:
+
+- Category.
+- Model name.
+- Model version.
+- Actual model file size.
+- Required RAM.
+- Required storage.
+- Language support.
+- Quantization.
+- Inference engine.
+- Installation status.
+- Download status.
+- Active status.
+- Compatibility status.
+
+Implement:
+
+- Install.
+- Download.
+- Pause.
+- Resume.
+- Cancel.
+- Verify.
+- Activate.
+- Deactivate.
+- Switch.
+- Remove.
+- Reload.
+- Model health check.
+
+4.3 Offline Model Selection
+
+NEHA must intelligently select the appropriate installed model.
+
+Examples:
+
+User: "Java code likho."
+
+Use Coding AI.
+
+User: "Hindi mein baat karo."
+
+Use Hindi AI.
+
+User: "Translate this into English."
+
+Use the available translation engine.
+
+User: "Mujhse normally baat karo."
+
+Use General Conversation AI.
+
+Provide manual model selection and automatic model selection.
+
+Do not load every model into RAM simultaneously.
+
+Use lazy loading, memory management and automatic model unloading.
+
+5. ONLINE AND OFFLINE AI MODES
+
+Create three separate operating modes.
+
+ONLINE MODE
+
+Use the existing Gemini integration and other explicitly configured online services.
+
+OFFLINE MODE
+
+Use locally installed AI models and local processing.
+
+HYBRID MODE
+
+Automatically use the best available online or offline engine.
+
+When the internet becomes unavailable, NEHA must switch to available local functionality.
+
+When the internet returns, NEHA may switch back according to the selected settings.
+
+Show the currently active AI engine.
+
+Never falsely claim that an online service has completed a task while offline.
+
+If a feature is unavailable, explain the reason and the required connection or model.
+
+6. SEPARATE ONLINE AND OFFLINE VOSK LANGUAGE MODEL SYSTEM
+
+Create a complete multilingual Voice Recognition Studio.
+
+This is mandatory.
+
+I want separate language configurations and model management for online and offline voice recognition.
+
+6.1 OFFLINE VOSK MODEL COLLECTION
+
+Include compatible Vosk language models with NEHA AI wherever feasible.
+
+Provide a model manager for:
+
+- Hindi.
+- English.
+- Assamese.
+- Bengali.
+- Urdu.
+- Other officially available and compatible languages.
+
+Only show a language as supported when a compatible real model is available.
+
+For each language, provide:
+
+- Model name.
+- Language.
+- Model version.
+- Actual download size.
+- Offline availability.
+- Installation status.
+- Model compatibility.
+- Download.
+- Install.
+- Activate.
+- Remove.
+
+Include a practical set of actual Vosk model files in the initial application distribution when feasible.
+
+For larger models, provide a functional first-run downloader.
+
+6.2 SEPARATE ONLINE SPEECH RECOGNITION
+
+Create an independent Online Voice Recognition configuration.
+
+Use the existing online speech recognition integration where available.
+
+Support the languages actually supported by the configured online provider.
+
+Provide:
+
+- Language selection.
+- Automatic language detection where supported.
+- Online recognition status.
+- Network error handling.
+- Provider availability.
+
+Do not use an offline Vosk model as a fake online service.
+
+6.3 LANGUAGE SELECTION
+
+Provide:
+
+- Automatic language selection.
+- Manual language selection.
+- Preferred language.
+- Secondary language.
+- Separate online language preference.
+- Separate offline language preference.
+
+NEHA must not unnecessarily switch languages during conversation.
+
+Allow Hindi-English mixed speech recognition where the selected recognition engine supports it.
+
+6.4 OFFLINE VOICE FALLBACK
+
+When the internet is disconnected:
+
+- Switch to an installed offline Vosk model.
+- Continue supported voice commands.
+- Continue offline assistant functions.
+- Display the currently active language.
+- Display recognition status.
+
+If the required language model is unavailable, clearly inform the user.
+
+7. WAKE WORD AND MULTI-PERSON VOICE IDENTITY SYSTEM – CRITICAL BUG FIX
+
+My existing NEHA AI already has a voice enrollment option under the Wake Word settings.
+
+However, the existing voice recognition/voice selection functionality is not working properly.
+
+You MUST inspect and repair the existing implementation.
+
+Do not simply create another nonfunctional button.
+
+First identify why the existing feature is failing.
+
+Inspect:
+
+- Recording duration.
+- Audio capture.
+- Microphone permissions.
+- Sample rate.
+- Audio format.
+- Audio preprocessing.
+- Voice feature extraction.
+- Voice profile storage.
+- Speaker matching.
+- Recognition thresholds.
+- False acceptance.
+- False rejection.
+- Wake-word interaction.
+- Background recognition.
+- Existing database implementation.
+
+Then implement a proper voice identity system.
+
+8. CHANGE VOICE RECORDING FROM 3.5 SECONDS TO 20 SECONDS
+
+The existing voice recording duration is approximately 3.5 seconds.
+
+Change the enrollment recording duration to EXACTLY 20 SECONDS of maximum recording time per enrollment sample.
+
+Required behavior:
+
+- Start recording.
+- Show a 20-second countdown.
+- Show a recording progress indicator.
+- Display remaining time.
+- Allow manual cancellation.
+- Stop automatically after 20 seconds.
+- Validate recording quality.
+- Detect silence.
+- Detect excessive background noise.
+- Detect clipping.
+- Reject unusable recordings.
+- Allow recording again.
+
+Do not cut off the recording at 3.5 seconds.
+
+Use appropriate audio recording configuration.
+
+Use consistent sample rate and audio preprocessing compatible with the selected speaker verification engine.
+
+Allow multiple enrollment samples per person for better accuracy.
+
+A single 20-second sample should be accepted only if its quality is sufficient.
+
+9. MULTIPLE AUTHORIZED VOICE ENROLLMENT
+
+I want to add MULTIPLE DIFFERENT PEOPLE'S VOICES to NEHA AI.
+
+Do not restrict enrollment to only one voice.
+
+Create a separate interface:
+
+Settings → Wake Word & Voice Identity → Manage Authorized Voices.
+
+Add Voice Profile
+
+Provide an Add New Voice button.
+
+When tapped:
+
+1. Open the voice enrollment screen.
+2. Ask for the person's name or profile label.
+3. Request permission to record.
+4. Record their voice for 20 seconds.
+5. Process the audio.
+6. Extract speaker identity features.
+7. Validate recording quality.
+8. Create a speaker profile.
+9. Save the profile securely.
+10. Display successful enrollment.
+
+Allow the user to enroll multiple authorized people.
+
+Examples:
+
+- Owner.
+- Family Member 1.
+- Family Member 2.
+- Authorized User 3.
+- Additional users.
+
+Do not hardcode a fixed number of voice profiles.
+
+Support multiple profiles subject to practical storage and model limitations.
+
+Voice Profile Management
+
+For every enrolled person, provide:
+
+- Profile name.
+- Voice enrollment status.
+- Number of enrollment samples.
+- Recognition status.
+- Last successful recognition time.
+- Add another sample.
+- Re-enroll.
+- Rename.
+- Disable.
+- Delete.
+
+Provide separate profile management.
+
+Do not accidentally overwrite one person's voice profile when adding another.
+
+10. SPEAKER VERIFICATION ENGINE
+
+IMPORTANT TECHNICAL REQUIREMENT:
+
+Vosk is a speech-to-text engine. It does not by itself provide reliable person identification.
+
+Therefore, implement a separate Speaker Verification / Speaker Identification Engine.
+
+Use a suitable compatible speaker embedding or speaker recognition technology.
+
+Evaluate suitable technologies such as:
+
+- TFLite-compatible speaker embedding models.
+- ECAPA-TDNN-compatible implementations.
+- Other properly licensed and Android-compatible speaker verification models.
+
+Choose an implementation based on actual Android compatibility and performance.
+
+Required processing
+
+1. Capture the audio.
+2. Perform voice activity detection.
+3. Identify usable speech segments.
+4. Extract speaker embeddings.
+5. Compare against enrolled speaker profiles.
+6. Calculate similarity.
+7. Apply calibrated thresholds.
+8. Identify the best matching authorized speaker.
+9. Reject unknown or ambiguous voices.
+
+Do not use a person's name or claimed identity as proof of voice identity.
+
+Do not accept every speaker automatically.
+
+Authorized speaker matching
+
+NEHA should recognize only the voices that have been enrolled and enabled.
+
+Examples:
+
+If Owner's voice is enrolled:
+
+- Recognize Owner.
+- Associate the voice with the Owner profile.
+
+If Family Member 1 is enrolled:
+
+- Recognize Family Member 1.
+- Associate the voice with that profile.
+
+If an unknown person speaks:
+
+- Display Unknown Speaker.
+- Do not assign the voice to an authorized profile.
+
+If two enrolled voices are too similar or the confidence is insufficient:
+
+- Mark the speaker as uncertain.
+- Ask for confirmation.
+
+Unknown speaker rejection
+
+If a voice does not match any authorized voice:
+
+- Do not classify it as the owner.
+- Do not silently assign it to the nearest profile.
+- Display Unknown Speaker.
+- Request the owner to enroll that person if authorization is desired.
+
+Voice identity security
+
+Voice recognition is probabilistic and can be fooled by recordings or synthetic speech.
+
+Implement anti-spoofing/liveness checks where supported.
+
+For high-risk operations, require Android device authentication or explicit user confirmation.
+
+Do not use voice matching alone as the security mechanism for payments, account changes, security settings or other sensitive operations.
+
+11. WAKE WORD + VOICE IDENTITY INTEGRATION
+
+Integrate the speaker verification engine with the existing Wake Word system.
+
+Preserve the existing wake-word configuration.
+
+The workflow should be:
+
+1. Detect the configured wake word.
+2. Capture the authorized voice command.
+3. Identify the speaker.
+4. Compare against enrolled profiles.
+5. Determine authorization.
+6. Process the requested command.
+7. Execute only permitted actions.
+8. Report the result.
+
+Provide two recognition policies:
+
+POLICY A: AUTHORIZED VOICES ONLY
+
+Only enrolled and enabled voices can activate privileged voice commands.
+
+Unknown voices are rejected.
+
+POLICY B: MULTIPLE AUTHORIZED USERS
+
+Any enrolled and enabled voice can activate permitted assistant functions.
+
+Each speaker is identified separately.
+
+The user must be able to select which profiles are authorized to perform which actions.
+
+Do not disable the existing Start/Stop functionality.
+
+Do not secretly listen continuously without the required user authorization and visible system indicators.
+
+Respect Android microphone and foreground service restrictions.
+
+12. VOICE IDENTITY TESTING
+
+Create a dedicated Test Voice Recognition screen.
+
+Allow the user to speak and display:
+
+- Recognized speech.
+- Detected speaker.
+- Matching confidence.
+- Recognition result.
+- Authorized or unknown status.
+- Audio quality.
+- Error reason.
+
+Test cases:
+
+1. Owner speaks.
+2. Another enrolled person speaks.
+3. Unknown person speaks.
+4. Recorded voice playback is presented.
+5. Noisy audio is presented.
+6. Very short speech is presented.
+7. Two voices overlap.
+8. Recognition model is unavailable.
+9. Microphone permission is denied.
+10. Background service is interrupted.
+
+The engine must not report 100% identity accuracy.
+
+Use calibrated confidence thresholds and a safe unknown-speaker result.
+
+13. REAL GOOGLE ACCOUNT LOGIN
+
+Upgrade the existing Google login button.
+
+Implement genuine Google authentication using supported Android authentication APIs.
+
+Support:
+
+- Google account selection.
+- Real authentication.
+- Account switching.
+- Secure session handling.
+- User profile information.
+- Logout.
+- Authentication failure handling.
+- Token expiry handling.
+- Revocation handling.
+
+Use appropriate OAuth scopes for optional Google service integrations.
+
+Signing into Google must not automatically be treated as permission to read Gmail, Drive, Photos or other private data.
+
+Never store Google passwords.
+
+14. CHATGPT-STYLE MULTIMODAL CHAT
+
+Upgrade NEHA's chat system with:
+
+- Text responses.
+- Image responses.
+- Video responses.
+- Code responses.
+- Prompt responses.
+- File attachments.
+- Voice responses.
+- Streaming responses where supported.
+
+Implement proper message types and persistent media references.
+
+Provide dedicated viewers and controls.
+
+15. IMAGE GENERATION AND VIEWING
+
+Implement genuine image-generation integration through an available authorized online service or compatible local model.
+
+Support:
+
+- Image prompt understanding.
+- Image generation.
+- Generation progress.
+- Actual generated image display.
+- Full-screen image viewer.
+- Pinch-to-zoom.
+- Double-tap zoom.
+- Pan.
+- Download.
+- Save to Gallery.
+- Share.
+- Persistent media storage.
+
+Tapping an image must open a proper image viewer, not just a small thumbnail.
+
+16. VIDEO GENERATION AND VIEWING
+
+Implement actual video-generation integration through an available online service or compatible local model.
+
+Support:
+
+- Video prompt understanding.
+- Generation task submission.
+- Progress tracking.
+- Final video retrieval.
+- Video preview.
+- Full-screen video player.
+- Play.
+- Pause.
+- Seek.
+- Resume.
+- Replay.
+- Download.
+- Save to Gallery.
+- Share.
+
+Use Android Media3/ExoPlayer.
+
+Do not simulate video generation if no compatible service exists.
+
+17. CODE AND PROMPT GENERATION
+
+Implement:
+
+- Syntax highlighting.
+- Language identification.
+- Expand/collapse.
+- Full-screen code viewer.
+- Copy code.
+- Save code.
+- Download code.
+- Share code.
+- Prompt viewer.
+- Copy prompt.
+- Export prompt as TXT.
+
+Copy buttons must copy the correct complete code or prompt.
+
+18. CUSTOM AVATAR STUDIO
+
+Preserve the existing original NEHA avatar.
+
+Create:
+
+Settings → NEHA Avatar Studio.
+
+Allow:
+
+- Custom image.
+- Custom video.
+- 3D avatar.
+- GLB import.
+- Model preview.
+- 3D rotation.
+- Animation playback where supported.
+- Apply avatar.
+- Reset to original.
+
+Keep original assets separate and protected.
+
+Avatar selection and playback must work offline after importing the assets.
+
+19. UNIVERSAL ANDROID APPLICATION CONTROL
+
+Create an intelligent Application Controller.
+
+Support:
+
+- Installed application discovery.
+- Launch applications.
+- Open supported deep links.
+- Read accessible visible content.
+- Navigate supported screens.
+- Click supported controls.
+- Scroll.
+- Enter text.
+- Verify actions.
+
+WhatsApp
+
+Support authorized operations:
+
+- Open WhatsApp.
+- Search contacts.
+- Open chats.
+- Read accessible visible messages.
+- Prepare messages.
+- Send authorized messages.
+- Reply.
+- Navigate supported groups.
+
+YouTube
+
+Support:
+
+- Open YouTube.
+- Search.
+- Open videos.
+- Play.
+- Pause.
+- Resume.
+- Navigate.
+- Search channels.
+- Scroll.
+
+Other applications
+
+Use generic Accessibility-based interaction where possible.
+
+Build specialized application adapters when needed.
+
+Respect app security, privacy and protected content.
+
+20. AUTONOMOUS GAMEPLAY
+
+Implement:
+
+- Game discovery.
+- Game launching.
+- Screen observation with permission.
+- Gameplay understanding.
+- Touch gesture execution.
+- Autonomous gameplay.
+- User-command gameplay.
+- Strategy adaptation.
+- Game result verification.
+
+Do not bypass anti-cheat protections or manipulate protected processes.
+
+21. ANDROID ACCESSIBILITY SERVICE
+
+Implement genuine Accessibility Service integration.
+
+Support:
+
+- Accessible screen observation.
+- UI hierarchy inspection.
+- Accessible text reading.
+- Button identification.
+- Supported clicking.
+- Scrolling.
+- Text input.
+- Navigation.
+- Gestures.
+- Action verification.
+
+Use proper user-enabled Accessibility permissions.
+
+Do not claim unrestricted access to protected Android interfaces.
+
+22. DIGITAL ASSISTANT AND FLOATING NEHA
+
+Integrate with Android's supported assistant architecture.
+
+Investigate:
+
+- VoiceInteractionService.
+- VoiceInteractionSessionService.
+- VoiceInteractionSession.
+- Available assistant role support.
+
+When selected as the device's digital assistant, NEHA should provide an appropriate system assistant experience.
+
+Create a circular NEHA character interface with:
+
+- Listening state.
+- Processing state.
+- Voice response.
+- Text response.
+- Expand.
+- Minimize.
+- Dismiss.
+
+Implement a floating assistant using supported Android mechanisms.
+
+23. BACKGROUND AI TASK MANAGER
+
+Implement:
+
+- Ongoing tasks.
+- Scheduled tasks.
+- Progress notifications.
+- Pause.
+- Resume.
+- Cancel.
+- Task history.
+- Error handling.
+- Eligible background processing.
+
+Use WorkManager and Foreground Services according to Android restrictions.
+
+Respect battery optimization and process lifecycle.
+
+24. PHONE CALL AUTOMATION
+
+Create a dedicated Telephony module.
+
+Support, where authorized:
+
+- Contact search.
+- Outgoing calls.
+- Incoming call detection.
+- Caller identification.
+- Incoming call notification.
+- Supported answering.
+- Supported declining.
+- Call state.
+- Supported call termination.
+
+Investigate Android Telecom APIs and the default dialer role.
+
+For AI voice participation in calls, implement only legitimate device-supported audio routing.
+
+Do not claim that ordinary Android applications can universally inject AI-generated audio into cellular calls.
+
+Never secretly record phone conversations.
+
+25. VIDEO CALLING
+
+Support available video calling integrations such as Google Meet and WhatsApp through supported application interfaces.
+
+Provide:
+
+- Application launching.
+- Supported contact selection.
+- Supported call initiation.
+- Call state.
+- Available call controls.
+
+Native NEHA video calling may use an authorized communication SDK and backend.
+
+26. CAMERA AND FLASHLIGHT
+
+Implement:
+
+- Flashlight ON.
+- Flashlight OFF.
+- Camera opening.
+- Front camera selection where supported.
+- Photo capture.
+- Video recording.
+- Media saving.
+
+Use appropriate Android APIs and permissions.
+
+Never secretly capture media.
+
+27. INTELLIGENT AUTONOMOUS TASK EXECUTION
+
+Create an AI Task Planner.
+
+NEHA should convert natural language into executable steps.
+
+Example:
+
+"NEHA, WhatsApp kholo, Rahul ko message bhejo aur mujhe batao."
+
+Execution:
+
+1. Understand command.
+2. Identify application.
+3. Identify contact.
+4. Check permissions.
+5. Open application.
+6. Navigate.
+7. Prepare message.
+8. Obtain required confirmation.
+9. Execute.
+10. Verify.
+11. Report.
+
+Implement risk-based authorization.
+
+Sensitive actions require appropriate confirmation.
+
+28. SETTINGS INTERFACE
+
+Add independent settings sections without removing existing settings.
+
+Add:
+
+1. Google Account.
+2. Offline AI Studio.
+3. Model Categories.
+4. Local Model Manager.
+5. Online AI Settings.
+6. Online Voice Models.
+7. Offline Vosk Models.
+8. Language Settings.
+9. Wake Word Settings.
+10. Voice Identity Studio.
+11. Authorized Voice Profiles.
+12. Voice Recognition Testing.
+13. Avatar Studio.
+14. Application Control.
+15. Accessibility.
+16. Gaming.
+17. Background Activity.
+18. Digital Assistant.
+19. Phone Calls.
+20. Video Calling.
+21. Media Generation.
+22. Privacy and Permissions.
+23. Task History.
+
+29. PERFORMANCE AND SECURITY
+
+Implement:
+
+- Memory-aware inference.
+- Model unloading.
+- RAM detection.
+- Storage detection.
+- CPU architecture compatibility.
+- Thread safety.
+- Background lifecycle management.
+- Encrypted credentials.
+- Secure model files.
+- Private voice profiles.
+- User-controlled microphone access.
+- Permission revocation handling.
+- Network failure recovery.
+
+Voice profiles must be treated as sensitive biometric data.
+
+Protect them using suitable encryption and access controls.
+
+Provide a way to delete individual profiles and all enrolled voice profiles.
+
+Do not transmit voice profiles to cloud services without explicit consent.
+
+30. PHASE-WISE IMPLEMENTATION
+
+PHASE 1: Existing project audit and backup.
+
+PHASE 2: Existing feature preservation and regression baseline.
+
+PHASE 3: Google account authentication.
+
+PHASE 4: Multimodal chat.
+
+PHASE 5: Image generation and viewer.
+
+PHASE 6: Video generation and player.
+
+PHASE 7: Code and prompt generation.
+
+PHASE 8: Avatar Studio.
+
+PHASE 9: Multiple preinstalled offline AI models.
+
+PHASE 10: Offline AI model manager.
+
+PHASE 11: Separate online/offline multilingual voice recognition.
+
+PHASE 12: Vosk model collection.
+
+PHASE 13: Existing wake-word bug investigation and repair.
+
+PHASE 14: 20-second voice enrollment.
+
+PHASE 15: Multiple authorized voice profiles.
+
+PHASE 16: Speaker verification and unknown-speaker rejection.
+
+PHASE 17: Universal application controller.
+
+PHASE 18: WhatsApp and YouTube integration.
+
+PHASE 19: Accessibility and screen understanding.
+
+PHASE 20: Autonomous gaming.
+
+PHASE 21: Digital Assistant and floating NEHA.
+
+PHASE 22: Background task manager.
+
+PHASE 23: Telephony and video calling.
+
+PHASE 24: Camera and flashlight.
+
+PHASE 25: Task planning and autonomous execution.
+
+PHASE 26: Security, performance and regression testing.
+
+PHASE 27: Complete integration and final validation.
+
+31. MANDATORY ACCEPTANCE TESTS
+
+Do not mark a feature complete just because a button exists.
+
+Verify actual functionality.
+
+Offline AI
+
+- Multiple real local models are available.
+- Models load successfully.
+- Model switching works.
+- Offline conversation works.
+- Offline coding works where supported.
+- Basic offline assistant works without downloading additional models.
+- Network loss is handled correctly.
+
+Vosk
+
+- Installed offline language models load.
+- Hindi recognition works.
+- English recognition works.
+- Other included languages work.
+- Online and offline configurations remain separate.
+- Language switching works.
+
+Voice identity
+
+- Recording lasts up to 20 seconds.
+- The old 3.5-second limit is removed.
+- Multiple people can enroll.
+- Every profile is stored separately.
+- Owner recognition works.
+- Other enrolled people are identified correctly within tested accuracy.
+- Unknown voices are rejected.
+- Poor-quality recordings are rejected.
+- Wake-word integration works.
+- Voice profiles survive application restarts.
+- Profile deletion works.
+
+Existing NEHA
+
+Test all original features before and after integration.
+
+No original feature may silently disappear.
+
+Media
+
+- Image generation.
+- Image viewing.
+- Image downloads.
+- Video generation.
+- Video playback.
+- Video downloads.
+- Code copying.
+- Prompt copying.
+
+Android integration
+
+- Application launching.
+- Accessibility.
+- WhatsApp supported actions.
+- YouTube supported actions.
+- Digital assistant activation where supported.
+- Background tasks.
+- Calling.
+- Camera.
+- Flashlight.
+
+32. FINAL EXECUTION INSTRUCTIONS
+
+Do not simply explain how these features could theoretically work.
+
+Start by inspecting my existing project.
+
+Create a preservation report.
+
+Then implement the actual source code.
+
+For each phase:
+
+1. Explain the implementation.
+2. List existing files that need changes.
+3. List newly created files.
+4. Provide complete Java code.
+5. Integrate the implementation.
+6. Configure required dependencies.
+7. Configure required manifest declarations.
+8. Perform appropriate testing.
+9. Report actual results.
+10. Preserve all original features.
+
+If a feature needs an external API, backend, model weights, Android permission, Google configuration or hardware capability, identify that dependency and provide the real setup.
+
+If a feature is restricted by Android, do not fake it. Implement the best supported alternative and explain the limitation.
+
+Do not stop after producing an architecture diagram or UI mockup.
+
+Do not mark incomplete features as completed.
+
+FINAL OBJECTIVE
+
+I want my existing NEHA AI to become a comprehensive intelligent Android assistant with:
+
+- Existing Gemini-powered intelligence.
+- Real Google account authentication.
+- Multiple preinstalled offline local AI models.
+- Separate offline AI model categories.
+- Hindi, English and other supported offline AI.
+- Online and offline voice recognition.
+- Multiple offline Vosk language models.
+- Independent online speech recognition configuration.
+- Working wake-word system.
+- 20-second voice enrollment.
+- Multiple authorized speaker profiles.
+- Accurate speaker identification.
+- Unknown-speaker rejection.
+- Voice-based permission controls.
+- Universal supported application control.
+- WhatsApp automation.
+- YouTube automation.
+- Autonomous gaming.
+- Android Accessibility.
+- Digital Assistant integration.
+- Floating NEHA interface.
+- Background AI task execution.
+- Image generation and downloads.
+- Video generation and playback.
+- Code and prompt generation and copying.
+- Custom image, video and 3D avatar.
+- GLB support.
+- Original avatar restoration.
+- Phone calling.
+- Supported incoming call handling.
+- Supported AI-assisted phone conversations.
+- Video calling integrations.
+- Camera and flashlight.
+- Online/offline automatic switching.
+
+THE MOST IMPORTANT FINAL RULE
+
+DO NOT REBUILD NEHA AI FROM ZERO.
+
+DO NOT DELETE OR REPLACE MY EXISTING FEATURES.
+
+ADD ALL REQUESTED FUNCTIONALITY TO THE EXISTING NEHA AI PROJECT.
+
+PRESERVE THE EXISTING GEMINI INTEGRATION, ORIGINAL AVATAR, UI, VOICE SYSTEM, START/STOP FUNCTIONALITY AND ALL OTHER WORKING FEATURES.
+
+FIRST AUDIT THE PROJECT.
+
+THEN IMPLEMENT THE NEW FEATURES PHASE BY PHASE.
+
+THE FINAL APPLICATION MUST CONTAIN REAL, TESTED FUNCTIONALITY, NOT JUST DEMONSTRATION SCREENS.
+
+BEGIN WITH PHASE 1: COMPLETE PROJECT AUDIT, BACKUP AND EXISTING FEATURE PRESERVATION REPORT.

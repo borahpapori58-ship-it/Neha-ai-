@@ -627,3 +627,141 @@
     animation: none !important;
   }
 }
+
+/* ============================================================
+   NEHA App Theme System: Light & Choose/Mixed Color Modes
+   Default mode keeps every original NEHA style untouched.
+   ============================================================ */
+html[data-neha-theme="light"],
+html[data-neha-theme="light"] body,
+html[data-neha-theme="light"] #root {
+  background-color: var(--neha-bg, #f1f5fb) !important;
+  color: var(--neha-text, #0f172a) !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root {
+  background: radial-gradient(circle at 20% 0%, #e0e7ff 0%, #f1f5fb 48%, #e2eef8 100%) !important;
+  color: #0f172a !important;
+}
+
+html[data-neha-theme="light"] .neha-banner-glow {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(224, 231, 255, 0.92) 55%, rgba(199, 210, 254, 0.88) 100%) !important;
+  border-color: rgba(99, 102, 241, 0.35) !important;
+  box-shadow: 0 6px 0 rgba(199, 210, 254, 0.85), 0 14px 28px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-neha-theme="light"] .neha-neon-panel,
+html[data-neha-theme="light"] .neha-3d-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f7ff 100%) !important;
+  border: 1.5px solid rgba(99, 102, 241, 0.28) !important;
+  box-shadow: 0 5px 0 rgba(203, 213, 225, 0.8), 0 12px 24px rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+}
+
+html[data-neha-theme="light"] .neha-3d-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%) !important;
+  border-color: rgba(99, 102, 241, 0.32) !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 0 #cbd5e1, 0 8px 16px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-neha-theme="light"] .neha-3d-inset {
+  background: #ffffff !important;
+  border-color: rgba(99, 102, 241, 0.32) !important;
+  color: #0f172a !important;
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root .text-white,
+html[data-neha-theme="light"] .neha-app-root .text-slate-50,
+html[data-neha-theme="light"] .neha-app-root .text-slate-100,
+html[data-neha-theme="light"] .neha-app-root .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root .text-slate-300,
+html[data-neha-theme="light"] .neha-app-root .text-slate-400 {
+  color: #475569 !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root .text-cyan-200,
+html[data-neha-theme="light"] .neha-app-root .text-cyan-300 {
+  color: #0369a1 !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root .text-fuchsia-200,
+html[data-neha-theme="light"] .neha-app-root .text-fuchsia-300 {
+  color: #7e22ce !important;
+}
+
+html[data-neha-theme="light"] .neha-app-root .neha-3d-btn-accent,
+html[data-neha-theme="light"] .neha-app-root .neha-start-pill,
+html[data-neha-theme="light"] .neha-app-root .neha-stop-pill,
+html[data-neha-theme="light"] .neha-app-root .neha-3d-btn-danger,
+html[data-neha-theme="light"] .neha-app-root .neha-3d-btn-accent .text-white,
+html[data-neha-theme="light"] .neha-app-root .neha-3d-btn-danger .text-white {
+  color: #ffffff !important;
+}
+
+/* Custom & Mixed Color Theme */
+html[data-neha-theme="custom"],
+html[data-neha-theme="custom"] body,
+html[data-neha-theme="custom"] #root {
+  background-color: var(--neha-bg) !important;
+  color: var(--neha-text) !important;
+}
+
+html[data-neha-theme="custom"] .neha-app-root {
+  background: radial-gradient(
+    circle at 18% 0%,
+    var(--neha-glow) 0%,
+    var(--neha-bg) 52%,
+    var(--neha-glow-2) 100%
+  ) !important;
+  color: var(--neha-text) !important;
+}
+
+html[data-neha-theme="custom"] .neha-neon-panel,
+html[data-neha-theme="custom"] .neha-3d-card {
+  background: var(--neha-surface) !important;
+  border-color: var(--neha-surface-border) !important;
+  box-shadow: 0 6px 0 var(--neha-shadow), 0 14px 28px var(--neha-shadow), 0 0 18px var(--neha-glow) !important;
+  color: var(--neha-text) !important;
+}
+
+html[data-neha-theme="custom"] .neha-banner-glow {
+  background: linear-gradient(135deg, var(--neha-primary), var(--neha-mixed), var(--neha-secondary)) !important;
+  border-color: var(--neha-surface-border) !important;
+  box-shadow: 0 6px 0 var(--neha-shadow), 0 0 28px var(--neha-glow) !important;
+}
+
+html[data-neha-theme="custom"] .neha-3d-btn-accent,
+html[data-neha-theme="custom"] .neha-start-pill {
+  background: linear-gradient(135deg, var(--neha-primary) 0%, var(--neha-mixed) 50%, var(--neha-secondary) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.55) !important;
+  box-shadow: 0 6px 0 var(--neha-shadow), 0 10px 24px var(--neha-glow) !important;
+}
+
+html[data-neha-theme="custom"] .neha-3d-inset {
+  background: var(--neha-inset-bg) !important;
+  border-color: var(--neha-surface-border) !important;
+  color: var(--neha-text) !important;
+}
+
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-white,
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-slate-50,
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-slate-100,
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-slate-300,
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-app-root .text-slate-400 {
+  color: #334155 !important;
+}
+
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-3d-btn-accent,
+html[data-neha-theme="custom"][data-neha-polarity="light"] .neha-start-pill {
+  color: #ffffff !important;
+}
+

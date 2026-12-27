@@ -796,15 +796,38 @@ export function matchLocalCommand(
     };
   }
 
-  // 13. Open Settings tabs
+  // 13. Open Media Studio & Settings tabs
+  const mediaMatches: Array<{ re: RegExp; section: 'image_gen' | 'image_edit' | 'video_gen' | 'video_edit' | 'library'; label: string }> = [
+    { re: /\b(media\s*library|gallery\s*studio|saved\s*(images?|videos?|media))\b/i, section: 'library', label: 'Media Library' },
+    { re: /\b(video\s*editor|edit\s*(a\s*)?video|video\s*edit|trim\s*video|subtitle)\b/i, section: 'video_edit', label: 'Video Editor' },
+    { re: /\b(video\s*generator|generate\s*(a\s*)?video|make\s*(a\s*)?video|create\s*(a\s*)?video|video\s*banao|animate\s*(this\s*)?(photo|image)|photo\s*se\s*video)\b/i, section: 'video_gen', label: 'Video Generator & Storyboard Maker' },
+    { re: /\b(image\s*editor|photo\s*editor|edit\s*(a\s*)?(photo|image)|photo\s*edit|image\s*edit|background\s*(remove|change))\b/i, section: 'image_edit', label: 'Image Editor' },
+    { re: /\b(media\s*studio|image\s*generator|generate\s*(an?\s*)?(image|photo)|make\s*(an?\s*)?(image|photo)|create\s*(an?\s*)?(image|photo)|image\s*banao|photo\s*banao|wallpaper\s*banao)\b/i, section: 'image_gen', label: 'NEHA AI Media Studio' },
+  ];
+  for (const mm of mediaMatches) {
+    if (mm.re.test(lower)) {
+      return {
+        action: { type: 'open_media_studio', section: mm.section },
+        replyText: localized(lang, {
+          en: `Opening ${mm.label} for you right now.`,
+          hinglish: `${mm.label} khol rahi hoon.`,
+          hi: `${mm.label} खोल रही हूँ।`,
+        }),
+      };
+    }
+  }
+
   const tabMatches: Array<{ re: RegExp; tab: SettingsTab; label: string }> = [
     { re: /\b(android|apk|java\s*source|source\s*code|aab)\b/i, tab: 'android', label: 'Android Java Source' },
+    { re: /\b(avatar\s*studio|custom\s*avatar|change\s*avatar|avatar\s*settings)\b/i, tab: 'avatar', label: 'Avatar Studio' },
+    { re: /\b(offline\s*(ai|studio|models?)|model\s*categories?)\b/i, tab: 'offline', label: 'Offline AI Studio' },
+    { re: /\b(media\s*provider|ai\s*media\s*settings)\b/i, tab: 'media', label: 'AI Media Providers' },
     { re: /\b(alarm|reminder)s?\s*(dikhao|show|open|kholo|list)/i, tab: 'alarms', label: 'Alarms & Reminders' },
     { re: /\b(memor(y|ies))\s*(dikhao|show|open|kholo|list)/i, tab: 'memory', label: 'Memory & Privacy' },
     { re: /\b(profile|account)\s*(dikhao|show|open|kholo|edit)/i, tab: 'profile', label: 'Profile & Account' },
     { re: /\b(device|battery|permission)s?\s*(settings|panel|dikhao|open|kholo)/i, tab: 'device', label: 'Device & Permissions' },
     { re: /\b(file|document|pdf|upload|analyze)\s*(open|kholo|dikhao|studio)/i, tab: 'studio', label: 'Files & Analysis' },
-    { re: /\b(voice\s*settings|owner\s*voice|voice\s*panel)\b/i, tab: 'voice', label: 'Voice Guardian' },
+    { re: /\b(voice\s*(settings|identity|enrollment)|owner\s*voice|voice\s*panel|authorized\s*voices?)\b/i, tab: 'voice', label: 'Voice Identity & Guardian' },
     { re: /\b(settings|सेटिंग्स)\b/i, tab: 'general', label: 'Settings' },
   ];
   if (/(open|show|kholo|dikhao|go to|खोलो|दिखाओ)/i.test(lower)) {
@@ -822,9 +845,15 @@ export function matchLocalCommand(
     }
   }
 
-  // 14. Live Device Health, Weather & Clock queries
+  // 14. Live Device Health, Weather & Clock queries (strictly match direct status requests, not general knowledge questions)
+  const looksLikeGeneralQuestion =
+    /\b(why|explain|define|essay|poem|story|meaning|history|who\s+is|write\s+a|tell\s+me\s+about|kyun|kaise\s+banta|matlab|kya\s+hota\s+hai|kahani|kavita)\b/i.test(
+      lower
+    );
+
   if (
-    /\b(weather|mausam|temperature|temp|barish|rain|humidity|forecast)\b|मौसम|बारिश|तापमान|বতৰ/i.test(
+    !looksLikeGeneralQuestion &&
+    /\b(weather|mausam|temperature|forecast|humidity|aaj\s+ka\s+mausam|barish\s+hogi|kya\s+barish|is\s+it\s+raining)\b|मौसम|तापमान|বতৰ/i.test(
       lower
     ) &&
     ctx.weather
@@ -841,7 +870,8 @@ export function matchLocalCommand(
   }
 
   if (
-    /\b(battery|charging|storage|ram|memory\s+left|device\s+health|phone\s+status|time\s+kya|what\s+time|current\s+time|today'?s?\s+date|aaj\s+ki\s+date|kitne\s+baje)\b|बैटरी|स्टोरेज|समय|टाइम|तारीख/i.test(
+    !looksLikeGeneralQuestion &&
+    /\b(battery\s*(level|percent|percentage|status|kitni|kitna|check|batao)?|charging\s*(status|hai)|free\s*storage|storage\s*(kitna|kitni|left|status|check|batao)|phone\s*(ki\s+)?ram|device\s*ram|kitni\s*ram|kitna\s*ram|ram\s*(kitni|kitna|check|status|usage|batao)|memory\s+left|device\s+health|phone\s+status|time\s+kya(\s+hua)?|what(?:'s|\s+is)\s+(the\s+)?time|current\s+time|today'?s?\s+date|what(?:'s|\s+is)\s+(the\s+)?date|aaj\s+ki\s+(date|tarikh)|kitne\s+baje)\b|बैटरी|स्टोरेज|कितने\s*बजे|आज\s*की\s*तारीख/i.test(
       lower
     ) &&
     !/\b(remember|yaad\s+rakhna)\b/i.test(lower)
@@ -855,7 +885,7 @@ export function matchLocalCommand(
       year: 'numeric',
     });
 
-    if (/\b(time|kitne\s+baje)\b|समय|टाइम/i.test(lower)) {
+    if (/\b(time|kitne\s+baje)\b|कितने\s*बजे/i.test(lower)) {
       return {
         action: { type: 'device_report' },
         replyText: localized(lang, {
@@ -865,7 +895,7 @@ export function matchLocalCommand(
         }),
       };
     }
-    if (/\b(date|day|today|aaj)\b|तारीख/i.test(lower)) {
+    if (/\b(date|tarikh|today'?s?\s+date|aaj\s+ki\s+date)\b|तारीख/i.test(lower)) {
       return {
         action: { type: 'device_report' },
         replyText: localized(lang, {
@@ -951,9 +981,9 @@ export function matchLocalCommand(
       }
     }
 
-    // Generic "search <query>" -> Google Search link
+    // Generic "search on google <query>" -> Google Search link (do NOT hijack math/reasoning "find the ...")
     const googleQueryMatch = input.match(
-      /^(?:search(?:\s+for)?|google|dhoondo|find)\s+(.+)/i
+      /^(?:search\s+(?:google\s+)?(?:for\s+)?|google\s+(?:search\s+)?|dhoondo\s+)(.+)/i
     );
     if (googleQueryMatch) {
       const q = googleQueryMatch[1].replace(/\b(on\s+google|google\s+pe|google\s+par|karo)\b/gi, '').trim();

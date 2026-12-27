@@ -116,49 +116,53 @@ export function cleanTextForSpeech(raw: string): string {
 }
 
 /**
- * Splits a long reply into at most 2 chunks so NEHA starts speaking the
- * opening sentence right away while the rest synthesizes in parallel.
+ * Keeps normal-length replies (up to 700 chars) as ONE single seamless TTS audio clip
+ * so NEHA never pauses awkwardly or cuts off mid-sentence.
+ * Longer replies are split into balanced sentence chunks for parallel prefetching.
  */
 export function splitTextForFastTts(text: string): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
-  if (trimmed.length <= 165) return [trimmed];
+  if (trimmed.length <= 700) return [trimmed];
 
-  // Look for the first natural sentence boundary between chars 18 and 180
-  const windowStr = trimmed.slice(0, 185);
-  const sentenceRegex = /[.!?।॥](?:\s|$)/g;
-  let match: RegExpExecArray | null = null;
-  while ((match = sentenceRegex.exec(windowStr)) !== null) {
-    const endIdx = match.index + match[0].length;
-    if (endIdx >= 18) {
-      const first = trimmed.slice(0, endIdx).trim();
-      const rest = trimmed.slice(endIdx).trim().slice(0, 1350);
-      return rest ? [first, rest] : [first];
+  const chunks: string[] = [];
+  let cursor = 0;
+  const maxChunk = 520;
+  while (cursor < trimmed.length && chunks.length < 4) {
+    const remaining = trimmed.slice(cursor);
+    if (remaining.length <= maxChunk + 120) {
+      chunks.push(remaining.trim());
+      break;
     }
+    const win = remaining.slice(0, maxChunk);
+    const re = /[.!?।॥](?:\s|$)/g;
+    let lastEnd = -1;
+    let m: RegExpExecArray | null = null;
+    while ((m = re.exec(win)) !== null) {
+      lastEnd = m.index + m[0].length;
+    }
+    let splitAt = lastEnd >= 120 ? lastEnd : -1;
+    if (splitAt < 0) {
+      splitAt = Math.max(win.lastIndexOf(','), win.lastIndexOf(';'), win.lastIndexOf('—'), win.lastIndexOf(' '));
+      if (splitAt < 120) splitAt = maxChunk;
+      else splitAt += 1;
+    }
+    const piece = remaining.slice(0, splitAt).trim();
+    if (piece) chunks.push(piece);
+    cursor += splitAt;
   }
-
-  // Fallback: split on a comma/semicolon or whitespace around char 100-140
-  const softWindow = trimmed.slice(0, 145);
-  const softIdx = Math.max(softWindow.lastIndexOf(','), softWindow.lastIndexOf(';'), softWindow.lastIndexOf('—'));
-  const splitAt = softIdx >= 55 ? softIdx + 1 : softWindow.lastIndexOf(' ');
-  if (splitAt >= 45) {
-    const first = trimmed.slice(0, splitAt).trim();
-    const rest = trimmed.slice(splitAt).trim().slice(0, 1350);
-    return rest ? [first, rest] : [first];
-  }
-
-  return [trimmed.slice(0, 1500)];
+  return chunks.length > 0 ? chunks : [trimmed.slice(0, 1500)];
 }
 
 /**
- * Returns the first completed sentence once enough text has streamed in,
- * so TTS synthesis can start in parallel while Gemini finishes generating.
+ * Only prefetch when streaming is already substantial so we don't split a short reply
+ * into a tiny first sentence followed by a noticeable pause.
  */
 export function extractLeadingSentence(rawStreamed: string): string | null {
   if (!rawStreamed || rawStreamed.includes('```')) return null;
   const cleaned = cleanTextForSpeech(rawStreamed);
-  if (cleaned.length < 22) return null;
-  const match = cleaned.match(/^([\s\S]{18,175}?[.!?।॥])(?:\s|$)/);
+  if (cleaned.length < 180) return null;
+  const match = cleaned.match(/^([\s\S]{150,420}?[.!?।॥])(?:\s|$)/);
   return match ? match[1].trim() : null;
 }
 

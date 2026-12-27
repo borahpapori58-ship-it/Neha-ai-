@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Bell,
   Brain,
@@ -11,8 +12,14 @@ import {
   Download,
   ExternalLink,
   FileUp,
+  Film,
+  Image as ImageIcon,
+  Lock,
   LogOut,
+  MessageSquare,
   Mic,
+  Palette,
+  PlaySquare,
   Plus,
   RefreshCw,
   Shield,
@@ -22,7 +29,12 @@ import {
 } from 'lucide-react';
 import { ANDROID_SOURCE_FILES } from '../data/androidSourceFiles';
 import { readDeviceHealth } from '../utils/deviceHealth';
-import { enrollOwnerVoice } from '../utils/ownerVoice';
+import { VoiceIdentityPanel } from './VoiceIdentityPanel';
+import { AvatarStudioPanel } from './AvatarStudioPanel';
+import { OfflineAiStudioPanel } from './OfflineAiStudioPanel';
+import { ThemeSettingsPanel } from './ThemeSettingsPanel';
+import { IssuesDiagnosticsPanel } from './IssuesDiagnosticsPanel';
+import type { ThemeConfig } from '../utils/themeStore';
 import {
   isNativeAndroid,
   openNativeAccessibilitySettings,
@@ -30,15 +42,20 @@ import {
   startNativeVoiceGuardian,
 } from '../utils/nativeBridge';
 import type {
+  AiOperatingMode,
+  AuthorizedVoiceProfile,
+  CustomAvatarConfig,
   DeviceHealthSnapshot,
   FileAttachmentPayload,
   IntruderCapture,
+  MediaStudioSection,
   MemoryItem,
   OwnerVoiceProfile,
   ReminderItem,
   SettingsTab,
   TouchGuardSettings,
   UserProfile,
+  VoiceIdentityPolicy,
   VoiceSettings,
 } from '../types';
 
@@ -64,6 +81,22 @@ interface SettingsScreenProps {
   onClearIntruderCaptures: () => void;
   onSaveOwnerVoiceProfile: (next: OwnerVoiceProfile | null) => void;
   onToggleOwnerVoiceOnly: (enabled: boolean) => void;
+  authorizedVoices: AuthorizedVoiceProfile[];
+  voicePolicy: VoiceIdentityPolicy;
+  onSaveAuthorizedVoices: (next: AuthorizedVoiceProfile[]) => void;
+  onChangeVoicePolicy: (policy: VoiceIdentityPolicy) => void;
+  aiMode: AiOperatingMode;
+  offlineModelId: string;
+  onChangeAiMode: (mode: AiOperatingMode) => void;
+  onSelectOfflineModel: (id: string) => void;
+  customAvatar: CustomAvatarConfig;
+  onSaveCustomAvatar: (next: CustomAvatarConfig) => Promise<void>;
+  themeConfig: ThemeConfig;
+  onChangeTheme: (next: ThemeConfig) => void;
+  onOpenMediaStudio: (section?: MediaStudioSection) => void;
+  onOpenLocalLlms: () => void;
+  onOpenChatScreen: () => void;
+  onOpenTopicExplain: () => void;
   onAddMemory: (text: string) => void;
   onDeleteMemory: (id: string) => void;
   onClearTranscript: () => void;
@@ -76,12 +109,20 @@ interface SettingsScreenProps {
 
 const NAV_ITEMS: Array<{ id: SettingsTab; label: string; icon: typeof Brain }> = [
   { id: 'general', label: 'Gemini AI', icon: Sparkles },
-  { id: 'voice', label: 'Voice Guardian', icon: Mic },
+  { id: 'local_llms', label: 'LOCAL LLMs', icon: Cpu },
+  { id: 'chat', label: 'CHAT', icon: MessageSquare },
+  { id: 'topic_explain', label: 'TOPIC EXPLAIN (VIDEO)', icon: PlaySquare },
+  { id: 'offline', label: 'Offline AI Studio', icon: Cpu },
+  { id: 'voice', label: 'Voice Identity & Guardian', icon: Mic },
+  { id: 'media', label: 'AI Media Studio', icon: Film },
+  { id: 'avatar', label: 'Avatar Studio', icon: ImageIcon },
   { id: 'guard', label: 'Touch Guard', icon: Shield },
   { id: 'alarms', label: 'Alarms & Reminders', icon: Bell },
   { id: 'device', label: 'Device & Permissions', icon: Cpu },
   { id: 'studio', label: 'Files & Analysis', icon: FileUp },
   { id: 'memory', label: 'Memory & Privacy', icon: Brain },
+  { id: 'theme', label: 'NEHA App Theme', icon: Palette },
+  { id: 'issues', label: 'Issues & Diagnostics', icon: AlertTriangle },
   { id: 'profile', label: 'Profile & Account', icon: UserRound },
   { id: 'android', label: 'Android Java Source', icon: Code2 },
 ];
@@ -141,6 +182,22 @@ export function SettingsScreen({
   onClearIntruderCaptures,
   onSaveOwnerVoiceProfile,
   onToggleOwnerVoiceOnly,
+  authorizedVoices,
+  voicePolicy,
+  onSaveAuthorizedVoices,
+  onChangeVoicePolicy,
+  aiMode,
+  offlineModelId,
+  onChangeAiMode,
+  onSelectOfflineModel,
+  customAvatar,
+  onSaveCustomAvatar,
+  themeConfig,
+  onChangeTheme,
+  onOpenMediaStudio,
+  onOpenLocalLlms,
+  onOpenChatScreen,
+  onOpenTopicExplain,
   onAddMemory,
   onDeleteMemory,
   onClearTranscript,
@@ -152,9 +209,8 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [device, setDevice] = useState<DeviceHealthSnapshot | null>(null);
-  const [enrolling, setEnrolling] = useState(false);
-  const [enrollPct, setEnrollPct] = useState(0);
-  const [enrollError, setEnrollError] = useState('');
+  void ownerVoiceProfile;
+  void onSaveOwnerVoiceProfile;
 
   // Memory form
   const [newMemory, setNewMemory] = useState('');
@@ -177,15 +233,28 @@ export function SettingsScreen({
   const [studioError, setStudioError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Android source viewer
+  // Android source viewer — strictly locked every single time tab is opened
   const [selectedFilePath, setSelectedFilePath] = useState<string>(ANDROID_SOURCE_FILES[0].path);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [androidUnlocked, setAndroidUnlocked] = useState(false);
+  const [androidPasswordInput, setAndroidPasswordInput] = useState('');
+  const [androidPasswordError, setAndroidPasswordError] = useState('');
 
   useEffect(() => {
     setTab(initialTab);
+    if (initialTab !== 'android') {
+      setAndroidUnlocked(false);
+      setAndroidPasswordInput('');
+      setAndroidPasswordError('');
+    }
   }, [initialTab]);
 
   useEffect(() => {
+    if (tab !== 'android') {
+      setAndroidUnlocked(false);
+      setAndroidPasswordInput('');
+      setAndroidPasswordError('');
+    }
     if (tab === 'device') {
       readDeviceHealth().then(setDevice).catch(() => {});
     }
@@ -198,10 +267,6 @@ export function SettingsScreen({
     const file = e.target.files?.[0];
     setStudioError('');
     if (!file) return;
-    if (file.size > 7 * 1024 * 1024) {
-      setStudioError('Please choose a file smaller than 7 MB.');
-      return;
-    }
 
     const mime = file.type || 'text/plain';
     const isTextLike =
@@ -263,7 +328,7 @@ export function SettingsScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#050614] text-slate-100">
+    <div className="neha-app-root min-h-screen bg-[#050614] text-slate-100">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-400/25 bg-[#050614]/92 px-5 py-3.5 backdrop-blur-md sm:px-8">
         <div className="flex items-center gap-3">
           <button
@@ -392,6 +457,79 @@ export function SettingsScreen({
             </div>
           )}
 
+          {tab === 'local_llms' && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-slate-50">
+                  LOCAL LLMs — Offline AI Model Manager
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Manage 20 model categories (2 real open-source Hugging Face models per category), in-app resumable APK downloads with SHA-256 verification, Active Models RAM pool, and multi-model task routing.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="neha-3d-card rounded-2xl p-4 text-xs text-slate-300 space-y-1">
+                  <p className="font-bold text-cyan-200">Catalog &amp; Categories</p>
+                  <p>General, Hindi, English, Assamese, Bengali, Multilingual, Coding, Math, Reasoning, Writing, Translation, Documents, Summarization, Assistant, Education, Science, Lightweight, Vision &amp; Audio.</p>
+                </div>
+                <div className="neha-3d-card rounded-2xl p-4 text-xs text-slate-300 space-y-1">
+                  <p className="font-bold text-fuchsia-200">100% Free &amp; Open Licenses</p>
+                  <p>Official Hugging Face public repos (Qwen2.5, Qwen3, Llama 3.2, Gemma 2, SmolLM2, DeepSeek R1 Distill, Phi-3.5, SmolVLM, Whisper).</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenLocalLlms}
+                className="neha-3d-btn-accent inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-6 text-sm font-bold text-white"
+              >
+                <Cpu className="h-4 w-4" />
+                <span>Open LOCAL LLMs Manager</span>
+              </button>
+            </div>
+          )}
+
+          {tab === 'chat' && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-slate-50">
+                  NEHA CHAT — Dedicated Chat Interface
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Independent ChatGPT-style conversation screen with New Chat, saved history search, rename, delete, export, streaming responses, attachments, live voice input, TTS, and model selector (Gemini Online / Local / Auto / Multi-Model).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenChatScreen}
+                className="neha-3d-btn-cyan inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-6 text-sm font-bold"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span>Open NEHA CHAT</span>
+              </button>
+            </div>
+          )}
+
+          {tab === 'topic_explain' && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-slate-50">
+                  TOPIC EXPLAIN (VIDEO) — AI Teacher
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Enter or speak any topic to get a confirmed lesson outline, assembled animated Canvas educational video with synchronized narration &amp; captions, downloadable WebM export, interactive doubt checkpoints (YES, UNDERSTOOD / I HAVE A DOUBT), Talk with NEHA tutor mode, summary, and quiz.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenTopicExplain}
+                className="neha-3d-btn-accent inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-6 text-sm font-bold text-white"
+              >
+                <PlaySquare className="h-4 w-4" />
+                <span>Open TOPIC EXPLAIN (VIDEO)</span>
+              </button>
+            </div>
+          )}
+
           {tab === 'voice' && (
             <div className="space-y-6">
               <div>
@@ -436,6 +574,27 @@ export function SettingsScreen({
                 </div>
 
                 <div>
+                  <label htmlFor="voice-lang-offline" className="block text-xs font-medium text-slate-300">
+                    Offline Voice Language (Separate)
+                  </label>
+                  <select
+                    id="voice-lang-offline"
+                    value={voiceSettings.offlineLanguage || 'hi-IN'}
+                    onChange={(e) =>
+                      onUpdateVoiceSettings({ ...voiceSettings, offlineLanguage: e.target.value })
+                    }
+                    className="neha-3d-inset mt-1.5 min-h-[46px] w-full rounded-xl px-3.5 text-sm text-slate-100 focus:outline-none"
+                  >
+                    <option value="hi-IN">Hindi (हिन्दी)</option>
+                    <option value="en-IN">English (India)</option>
+                    <option value="en-US">English (US)</option>
+                    <option value="as-IN">Assamese (অসমীয়া)</option>
+                    <option value="bn-IN">Bengali (বাংলা)</option>
+                    <option value="ur-PK">Urdu (اردو)</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
                   <label htmlFor="voice-pick" className="block text-xs font-medium text-slate-300">
                     Voice profile
                   </label>
@@ -562,94 +721,68 @@ export function SettingsScreen({
                   />
                 </div>
 
-                <div className="neha-3d-card space-y-3 rounded-2xl p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-white">Owner Voice Filter (Only my voice)</div>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {ownerVoiceProfile
-                          ? `Enrolled on ${ownerVoiceProfile.enrolledAt} · Avg pitch ~${ownerVoiceProfile.avgPitchHz} Hz`
-                          : 'Record 3.5 seconds of your voice to build a local acoustic profile.'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={enrolling}
-                        onClick={async () => {
-                          setEnrollError('');
-                          setEnrolling(true);
-                          setEnrollPct(0);
-                          try {
-                            const prof = await enrollOwnerVoice((pct) => setEnrollPct(pct));
-                            onSaveOwnerVoiceProfile(prof);
-                            onToggleOwnerVoiceOnly(true);
-                          } catch (err) {
-                            setEnrollError(
-                              err instanceof Error ? err.message : 'Voice enrollment failed.'
-                            );
-                          } finally {
-                            setEnrolling(false);
-                          }
-                        }}
-                        className="neha-3d-btn-accent inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
-                      >
-                        <Mic className="h-3.5 w-3.5" />
-                        <span>
-                          {enrolling
-                            ? `Listening… ${enrollPct}%`
-                            : ownerVoiceProfile
-                            ? 'Re-enroll voice'
-                            : 'Enroll my voice'}
-                        </span>
-                      </button>
+                <VoiceIdentityPanel
+                  profiles={authorizedVoices}
+                  policy={voicePolicy}
+                  filterEnabled={ownerVoiceOnly}
+                  onSaveProfiles={onSaveAuthorizedVoices}
+                  onChangePolicy={onChangeVoicePolicy}
+                  onToggleFilter={onToggleOwnerVoiceOnly}
+                />
+              </div>
+            </div>
+          )}
 
-                      {ownerVoiceProfile ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSaveOwnerVoiceProfile(null);
-                            onToggleOwnerVoiceOnly(false);
-                          }}
-                          className="neha-3d-btn-danger inline-flex min-h-[42px] items-center rounded-xl px-3.5 text-xs font-semibold"
-                        >
-                          Remove
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
+          {tab === 'offline' && (
+            <OfflineAiStudioPanel
+              aiMode={aiMode}
+              selectedModelId={offlineModelId}
+              onChangeMode={onChangeAiMode}
+              onSelectModel={onSelectOfflineModel}
+            />
+          )}
 
-                  {enrolling ? (
-                    <div className="space-y-1">
-                      <div className="neha-3d-inset h-2.5 w-full overflow-hidden rounded-full">
-                        <div
-                          className="h-full bg-gradient-to-r from-fuchsia-400 to-cyan-400 transition-all duration-100"
-                          style={{ width: `${enrollPct}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-cyan-200">
-                        Speak naturally: &ldquo;Hello Neha, this is my voice. Only listen to me.&rdquo;
-                      </p>
-                    </div>
-                  ) : null}
+          {tab === 'avatar' && (
+            <AvatarStudioPanel
+              avatar={customAvatar}
+              onSaveAvatar={onSaveCustomAvatar}
+            />
+          )}
 
-                  {enrollError ? <p className="text-xs text-rose-400">{enrollError}</p> : null}
-
-                  <div className="flex min-h-[44px] items-center justify-between gap-4 border-t border-sky-400/20 pt-3">
-                    <div>
-                      <div className="text-xs font-semibold text-slate-200">Listen only to my enrolled voice</div>
-                      <div className="text-[11px] text-slate-400">
-                        Best-effort acoustic pitch &amp; timbre filter (stored locally, not cryptographic biometric security). Active on desktop browsers that allow parallel audio analysis.
-                      </div>
-                    </div>
-                    <Toggle3D
-                      disabled={!ownerVoiceProfile}
-                      checked={ownerVoiceOnly && Boolean(ownerVoiceProfile)}
-                      label="Listen only to my enrolled voice"
-                      onChange={(checked) => onToggleOwnerVoiceOnly(checked)}
-                    />
-                  </div>
-                </div>
+          {tab === 'media' && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-slate-50">
+                  NEHA AI Media Studio &amp; Providers
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Open the full Image Editor, Poster/Wallpaper Creator, Photo-to-Video Maker, Video Editor, Prompt Enhancer, and persistent Media Library.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button type="button" onClick={() => onOpenMediaStudio('image_gen')} className="neha-3d-card rounded-2xl p-4 text-left hover:border-cyan-400/50">
+                  <p className="text-sm font-bold text-white">Image Studio &amp; Prompt Enhancer</p>
+                  <p className="mt-1 text-xs text-slate-400">Free Gemini prompt enhancement + offline HD poster/wallpaper creator</p>
+                </button>
+                <button type="button" onClick={() => onOpenMediaStudio('image_edit')} className="neha-3d-card rounded-2xl p-4 text-left hover:border-cyan-400/50">
+                  <p className="text-sm font-bold text-white">Real Image Editor</p>
+                  <p className="mt-1 text-xs text-slate-400">Crop, rotate, filters, blur/erase mask brush, before/after compare &amp; AI look</p>
+                </button>
+                <button type="button" onClick={() => onOpenMediaStudio('video_gen')} className="neha-3d-card rounded-2xl p-4 text-left hover:border-cyan-400/50">
+                  <p className="text-sm font-bold text-white">Video Maker &amp; Storyboard</p>
+                  <p className="mt-1 text-xs text-slate-400">Photo-to-Video WebM export with Ken Burns motion + 3-scene Gemini script</p>
+                </button>
+                <button type="button" onClick={() => onOpenMediaStudio('video_edit')} className="neha-3d-card rounded-2xl p-4 text-left hover:border-cyan-400/50">
+                  <p className="text-sm font-bold text-white">Real Video Editor</p>
+                  <p className="mt-1 text-xs text-slate-400">Trim, 9:16 vertical crop, rotate, speed, captions &amp; WebM export</p>
+                </button>
+              </div>
+              <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/25 p-4 text-xs text-cyan-100/95 space-y-1.5">
+                <p className="font-bold">Single API Key Status (Preview &amp; GitHub APK)</p>
+                <p>• One single <span className="font-mono-tabular font-semibold">GEMINI_API_KEY</span> powers everything — no second API key ever needed.</p>
+                <p>• Free Key Active: Chat, Voice TTS (<span className="font-semibold">Kore</span>), Live Transcript, Prompt Enhancer, 3-Scene Video Scripts &amp; Smart Edit Presets (<span className="text-emerald-300 font-semibold">Active</span>).</p>
+                <p>• Offline Active: Image Editor, Poster/Wallpaper Creator, Photo-to-Video Maker, Video Editor &amp; IndexedDB Library (<span className="text-emerald-300 font-semibold">Active Offline</span>).</p>
+                <p>• Paid / Billing-Enabled Same Key: Photorealistic AI Image Generation (<span className="font-mono-tabular">gemini-3.1-flash-lite-image</span> / <span className="font-mono-tabular">gemini-nano-banana-3</span>) &amp; AI Video Generation (<span className="font-mono-tabular">gemini-omni-1.2-flash</span>) (<span className="text-amber-300 font-semibold">Auto-unlocks on the SAME key</span>).</p>
               </div>
             </div>
           )}
@@ -985,7 +1118,7 @@ export function SettingsScreen({
                     {attachment.name} · {attachment.sizeLabel}
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-500">Max 7 MB</span>
+                  <span className="text-xs text-slate-400">No app file size limit</span>
                 )}
               </div>
 
@@ -1198,15 +1331,89 @@ export function SettingsScreen({
             </div>
           )}
 
-          {tab === 'android' && (
+          {tab === 'theme' && (
+            <ThemeSettingsPanel theme={themeConfig} onChangeTheme={onChangeTheme} />
+          )}
+
+          {tab === 'issues' && <IssuesDiagnosticsPanel />}
+
+          {tab === 'android' && !androidUnlocked && (
+            <div className="mx-auto flex max-w-md flex-col items-center justify-center py-8">
+              <div className="neha-3d-card w-full space-y-5 rounded-3xl p-6 text-center sm:p-8">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 via-indigo-600 to-cyan-500 shadow-[0_0_24px_rgba(168,85,247,0.45)]">
+                  <Lock className="h-7 w-7 text-white" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-display text-xl font-bold text-white">
+                    Android Java Source Locked
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Enter the password to open Android Java Source. Password is required every time you access this section.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (androidPasswordInput === 'Neha') {
+                      setAndroidUnlocked(true);
+                      setAndroidPasswordInput('');
+                      setAndroidPasswordError('');
+                    } else {
+                      setAndroidPasswordError('Incorrect password. Please try again.');
+                    }
+                  }}
+                  className="space-y-3 text-left"
+                >
+                  <input
+                    type="password"
+                    autoFocus
+                    value={androidPasswordInput}
+                    onChange={(e) => {
+                      setAndroidPasswordInput(e.target.value);
+                      if (androidPasswordError) setAndroidPasswordError('');
+                    }}
+                    placeholder="Enter password…"
+                    aria-label="Android Java Source password"
+                    className="neha-3d-inset min-h-[46px] w-full rounded-xl px-4 text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                  />
+                  {androidPasswordError ? (
+                    <p className="text-xs font-medium text-rose-300">{androidPasswordError}</p>
+                  ) : null}
+                  <button
+                    type="submit"
+                    className="neha-3d-btn-accent min-h-[46px] w-full rounded-xl px-5 text-sm font-bold text-white"
+                  >
+                    Unlock Android Java Source
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {tab === 'android' && androidUnlocked && (
             <div className="space-y-6">
-              <div>
-                <h2 className="font-display text-2xl font-semibold text-slate-50">
-                  Native Android Java Source Pack
-                </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Java, Android SDK, XML layouts, and Gradle only — no Kotlin, no WebView, ready to place in an Android Studio project.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-slate-50">
+                    Native Android Java Source Pack
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Java, Android SDK, XML layouts, and Gradle only — ready to place in an Android Studio project.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAndroidUnlocked(false);
+                    setAndroidPasswordInput('');
+                    setAndroidPasswordError('');
+                  }}
+                  className="neha-3d-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-slate-100"
+                >
+                  <Lock className="h-3.5 w-3.5 text-fuchsia-300" />
+                  <span>Lock Now</span>
+                </button>
               </div>
 
               {/* APK Launcher Icon Pack */}

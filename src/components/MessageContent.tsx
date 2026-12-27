@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Play, Sparkles, Square, Terminal } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, Download, Maximize2, Play, Sparkles, Square, Terminal, X } from 'lucide-react';
 
 interface MessageContentProps {
   text: string;
@@ -93,8 +93,11 @@ function CodeBlock({
 }) {
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
   const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const lineCount = code.split('\n').length;
   const runNonce = useMemo(
     () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     // Regenerate when toggled on/off or code changes
@@ -127,7 +130,20 @@ function CodeBlock({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard unavailable
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      } catch {
+        // Clipboard unavailable
+      }
     }
   };
 
@@ -188,62 +204,131 @@ function CodeBlock({
     : '';
 
   return (
-    <div className="neha-3d-card my-2.5 overflow-hidden rounded-xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-400/20 bg-[#070B1E]/70 px-3 py-2 text-xs text-slate-400">
-        <span className="font-mono-tabular lowercase text-cyan-300/95">{lang}</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {canRunLive ? (
+    <>
+      <div className="neha-3d-card my-2.5 overflow-hidden rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-400/20 bg-[#070B1E]/70 px-3 py-2 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span className="font-mono-tabular lowercase text-cyan-300/95">{lang}</span>
+            <span className="text-[10px] text-slate-500">{lineCount} lines</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {canRunLive ? (
+              <button
+                type="button"
+                onClick={handleToggleRun}
+                className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold ${
+                  running ? 'neha-3d-btn-danger' : 'neha-3d-btn-emerald'
+                }`}
+              >
+                {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+                <span>{running ? 'Stop' : 'Run'}</span>
+              </button>
+            ) : onAskNeha ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onAskNeha(
+                    `Please trace this ${lang} code step by step, show its exact expected output, and mention any bugs or improvements:\n\`\`\`${lang}\n${code}\n\`\`\``
+                  )
+                }
+                className="neha-3d-btn-accent inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold"
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>Trace</span>
+              </button>
+            ) : null}
+
             <button
               type="button"
-              onClick={handleToggleRun}
-              className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold ${
-                running ? 'neha-3d-btn-danger' : 'neha-3d-btn-emerald'
-              }`}
+              onClick={() => setExpanded((v) => !v)}
+              title={expanded ? 'Collapse code' : 'Expand code'}
+              className="neha-3d-btn inline-flex min-h-[28px] items-center rounded-lg px-2 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
             >
-              {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
-              <span>{running ? 'Stop' : 'Run'}</span>
+              {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
-          ) : onAskNeha ? (
+
             <button
               type="button"
-              onClick={() =>
-                onAskNeha(
-                  `Please trace this ${lang} code step by step, show its exact expected output, and mention any bugs or improvements:\n\`\`\`${lang}\n${code}\n\`\`\``
-                )
-              }
-              className="neha-3d-btn-accent inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold"
+              onClick={() => setFullscreen(true)}
+              title="Open full-screen code viewer"
+              className="neha-3d-btn inline-flex min-h-[28px] items-center rounded-lg px-2 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
             >
-              <Sparkles className="h-3 w-3" />
-              <span>Trace Output</span>
+              <Maximize2 className="h-3.5 w-3.5" />
             </button>
-          ) : null}
 
-          <button
-            type="button"
-            onClick={handleDownload}
-            title="Download code file"
-            className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
-          >
-            <Download className="h-3.5 w-3.5" />
-          </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              title="Download code file"
+              className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-cyan-300" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="neha-3d-btn inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs text-slate-200 hover:text-cyan-200"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-cyan-300" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
         </div>
+
+        {expanded ? (
+          <pre className="neha-scroll max-h-80 overflow-auto p-3 text-xs leading-relaxed text-cyan-50 font-mono-tabular">
+            <code>{code}</code>
+          </pre>
+        ) : (
+          <div className="px-3 py-2 text-[11px] italic text-slate-400">
+            Code collapsed ({lineCount} lines) — tap expand to view.
+          </div>
+        )}
       </div>
 
-      <pre className="neha-scroll overflow-x-auto p-3 text-xs leading-relaxed text-cyan-50 font-mono-tabular">
-        <code>{code}</code>
-      </pre>
+      {fullscreen ? (
+        <div className="fixed inset-0 z-[90] flex flex-col bg-[#040612]/95 p-4 backdrop-blur-md">
+          <div className="mb-3 flex items-center justify-between gap-2 border-b border-sky-400/25 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="font-mono-tabular text-sm font-semibold uppercase text-cyan-300">{lang}</span>
+              <span className="text-xs text-slate-400">{lineCount} lines</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="neha-3d-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-slate-100"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="neha-3d-btn-accent inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copied ? 'Copied' : 'Copy All'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFullscreen(false)}
+                aria-label="Close code viewer"
+                className="neha-3d-btn inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          <pre className="neha-scroll flex-1 overflow-auto rounded-2xl border border-sky-400/20 bg-[#070B1E] p-4 font-mono-tabular text-xs leading-relaxed text-cyan-50 sm:text-sm">
+            <code>{code}</code>
+          </pre>
+        </div>
+      ) : null}
 
       {running && canRunHtml ? (
-        <div className="border-t border-slate-800/80 bg-white">
+        <div className="neha-3d-card mt-1 overflow-hidden rounded-xl border border-slate-800/80 bg-white">
           <div className="flex items-center gap-1.5 bg-slate-900 px-3 py-1 text-[11px] font-medium text-emerald-300">
             <Terminal className="h-3 w-3" />
             <span>Live Sandboxed Preview</span>
@@ -259,7 +344,7 @@ function CodeBlock({
       ) : null}
 
       {running && canRunJs ? (
-        <div className="border-t border-slate-800/80 bg-[#03060C] px-3 py-2">
+        <div className="neha-3d-card mt-1 overflow-hidden rounded-xl border border-slate-800/80 bg-[#03060C] px-3 py-2">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
             <Terminal className="h-3 w-3" />
             <span>Sandboxed Console Output</span>
@@ -278,7 +363,7 @@ function CodeBlock({
           </pre>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
